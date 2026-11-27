@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}{{ guide.title }} | {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h1 class="h3 mb-1">{{ guide.title }}</h1>
+  <p class="text-muted mb-0">{{ guide.get_disaster_type_display }}</p>
+</div>
+<div class="card"><div class="card-body">
+  {{ guide.content|linebreaks }}
+</div></div>
+<a class="btn btn-link mt-3" href="{% url 'disasters:guide_list' %}">← All safety guides</a>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load status_badges %}
+
+{% block title %}{{ disaster.name }} | {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start mb-4 gap-2">
+  <div>
+    <h1 class="h3 mb-1">{{ disaster.name }}</h1>
+    <p class="text-muted mb-0">{{ disaster.get_disaster_type_display }} · {{ disaster.get_district_display|default:"Location not set" }}</p>
+  </div>
+  {% if perms.disasters.change_disaster or perms.disasters.delete_disaster %}
+  <div class="d-flex gap-2">
+    {% if perms.disasters.change_disaster %}<a class="btn btn-outline-primary" href="{% url 'disasters:disaster_update' pk=disaster.pk %}">Edit</a>{% endif %}
+    {% if perms.disasters.delete_disaster %}<a class="btn btn-outline-danger" href="{% url 'disasters:disaster_delete' pk=disaster.pk %}">Delete</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="card"><div class="card-body">
+  <p>{{ disaster.severity|status_badge }} {{ disaster.status|status_badge }}</p>
+  <p><strong>Location:</strong> {{ disaster.location|default:"—" }}</p>
+  <p><strong>Started:</strong> {{ disaster.start_date|date:"d-m-Y"|default:"—" }}</p>
+  <p><strong>Ended:</strong> {{ disaster.end_date|date:"d-m-Y"|default:"—" }}</p>
+  <hr>
+  <p>{{ disaster.description|linebreaks }}</p>
+</div></div>
+
+<h2 class="h5 mt-4">Alerts</h2>
+<ul class="list-group">
+  {% for alert in disaster.alerts.all %}
+  <li class="list-group-item d-flex justify-content-between align-items-center">
+    <a href="{% url 'disasters:alert_detail' pk=alert.pk %}">{{ alert.title }}</a>
+    {{ alert.status|status_badge }}
+  </li>
+  {% empty %}
+  <li class="list-group-item text-muted">No alerts for this disaster.</li>
+  {% endfor %}
+</ul>
+{% endblock %}
