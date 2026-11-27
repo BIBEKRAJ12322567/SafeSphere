@@ -50,7 +50,9 @@
     </div>
   </nav>
 
-  {% block alert_banner %}{% endblock %}
+  {% block alert_banner %}
+    {% include "includes/alert_banner.html" %}
+  {% endblock %}
 
   <div class="container py-4">
     {% if messages %}

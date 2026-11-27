@@ -18,6 +18,37 @@ class HomePageTests(TestCase):
         self.assertTemplateUsed(response, "404.html")
 
 
+class DashboardTests(TestCase):
+    def test_anonymous_user_is_redirected_to_login(self):
+        response = self.client.get(reverse("core:dashboard"))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.url.startswith("/accounts/login/"))
+        self.assertIn("next=/dashboard/", response.url)
+
+    def test_logged_in_user_sees_dashboard_shell(self):
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(username="dashuser", password="Testpass123!")
+        self.client.force_login(user)
+        response = self.client.get(reverse("core:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Dashboard")
+        self.assertContains(response, "SOS reports")
+
+    def test_custom_403_view(self):
+        from django.contrib.auth.models import AnonymousUser
+        from django.core.exceptions import PermissionDenied
+        from django.test import RequestFactory
+
+        from core.views import error_403
+
+        request = RequestFactory().get("/forbidden/")
+        request.user = AnonymousUser()
+        response = error_403(request, PermissionDenied("denied"))
+        self.assertEqual(response.status_code, 403)
+        self.assertIn(b"Permission denied", response.content)
+
+
 class BadgeFilterTests(SimpleTestCase):
     def test_known_status_maps_to_bootstrap_class(self):
         self.assertEqual(badge_class("critical"), "danger")

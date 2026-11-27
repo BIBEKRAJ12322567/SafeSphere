@@ -111,6 +111,8 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-LOGIN_URL = "accounts:login"
+# Literal path until accounts URLs exist in Phase 3; @login_required must not
+# crash while the app is still being built.
+LOGIN_URL = "/accounts/login/"
 LOGIN_REDIRECT_URL = "core:dashboard"
 LOGOUT_REDIRECT_URL = "core:home"
