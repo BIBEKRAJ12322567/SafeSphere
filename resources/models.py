@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.db import models
 
-from config.choices import Availability, PUNJAB_DISTRICTS, ResourceType
+from config.choices import Availability, PUNJAB_DISTRICTS, ResourceAvailability, ResourceType
 
 
 class Resource(models.Model):
@@ -13,6 +13,12 @@ class Resource(models.Model):
     address = models.CharField(max_length=255)
     contact_number = models.CharField(max_length=15)
     availability_notes = models.TextField(blank=True)
+    availability_status = models.CharField(
+        max_length=20,
+        choices=ResourceAvailability.choices,
+        default=ResourceAvailability.AVAILABLE,
+    )
+    capacity = models.PositiveIntegerField(null=True, blank=True)
     # Nullable from the first migration so the conditional Phase 9 map adds no migration.
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
