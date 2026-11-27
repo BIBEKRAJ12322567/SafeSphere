@@ -1,6 +1,6 @@
 # URL_MAP.md
 
-Frozen URL patterns. Names (`app:name`) and paths must not be renamed (NFR-M2). Access codes: **P** public, **L** logged in, **V** volunteer permission, **A** admin/staff. All pages extend `templates/base.html`.
+Frozen URL patterns. Names (`app:name`) and paths must not be renamed (NFR-M2). Access codes: **P** public, **L** logged in, **V** volunteer permission, **A** admin/staff. All pages extend `templates/base.html`. List pages are paginated at 10 items (NFR-P2).
 
 ## Core / accounts
 

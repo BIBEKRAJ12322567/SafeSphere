@@ -1,4 +1,4 @@
-"""Site-wide critical alert banner data (SRS FR-3.4, team refinement).
+"""Site-wide critical alert banner data (SRS FR-3.5 and FR-13.1).
 
 The SRS says the banner shows the latest active alert; Phase 5 shows the
 latest **critical** active alerts, as requested by the team. Dismissed alert

@@ -4,7 +4,7 @@
 
 **SafeSphere – Prepare. Respond. Recover.** is a web-based disaster management and community safety platform. It helps a community prepare for, respond to and recover from disasters by publishing alerts and guides, collecting emergency reports and help requests, maintaining a resource directory and registering volunteers, with a dashboard whose numbers are always calculated live from the database.
 
-The authoritative requirements document is `docs/SafeSphereSRS.pdf` (SRS v1.0, 21 November 2026). `Plan.txt` (Final Master Plan v-final) is the frozen implementation plan. When the two differ, the team decisions recorded in section 5 of this document apply and are treated as approved changes to the SRS.
+The authoritative requirements document is `docs/SafeSphere_SRS.docx` (current SRS, Session 2026-27). The team's Final Master Plan v-final (local `Plan.txt`, not committed) is the frozen implementation plan. When the two differ, the team decisions recorded in section 5 of this document apply and are treated as approved changes to the SRS. Requirement IDs in all project docs follow the numbering in the current `.docx` — the earlier PDF is superseded.
 
 ## 2. Users
 

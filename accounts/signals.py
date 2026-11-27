@@ -1,4 +1,4 @@
-"""Keep Profile and Group membership in sync (FR-1.3, FR-2.2, FR-2.3)."""
+"""Keep Profile and Group membership in sync (FR-1.3; groups from FR-1.7)."""
 
 from django.contrib.auth.models import Group, User
 from django.db.models.signals import post_save
@@ -28,7 +28,7 @@ def sync_user_role_group(sender, instance, created, **kwargs):
     """Move a non-staff user between Citizen/Volunteer groups when role changes."""
     user = instance.user
     if user.is_superuser or user.is_staff:
-        return  # FR-2.3: never overwrite an Admin/superuser's groups
+        return  # FR-1.3: never overwrite an Admin/superuser's groups
 
     target = ROLE_GROUPS.get(instance.role)
     groups = {name: Group.objects.filter(name=name).first() for name in ROLE_GROUP_NAMES}

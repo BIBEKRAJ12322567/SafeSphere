@@ -49,7 +49,7 @@ class EmergencyReport(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        # SOS reports are always listed before ordinary reports (FR-5.4).
+        # SOS reports are always listed before ordinary reports (FR-5.7).
         ordering = ["-is_sos", "-created_at", "-pk"]
         indexes = [
             models.Index(fields=["is_sos", "-created_at"], name="report_sos_created_idx"),

@@ -6,7 +6,7 @@ SafeSphere is a Django web application for community disaster preparedness, emer
 
 - **Course:** INT253 – Web Development in Python Using Django
 - **Stack:** Python 3.11+, Django 5.x, SQLite, HTML/CSS/Bootstrap 5 (vendored locally), vanilla JavaScript
-- **Requirements source:** [`docs/SafeSphereSRS.pdf`](docs/SafeSphereSRS.pdf) (SRS) and `Plan.txt` (Final Master Plan v-final)
+- **Requirements source:** [`docs/SafeSphere_SRS.docx`](docs/SafeSphere_SRS.docx) (current SRS) and the team's Final Master Plan v-final (local `Plan.txt`, not committed)
 - **Repository:** <https://github.com/BIBEKRAJ12322567/SafeSphere>
 
 ## Quick start (Windows / PowerShell)
@@ -64,7 +64,7 @@ python manage.py runserver --insecure   # with DEBUG=False, to test the custom 5
 | `docs/URL_MAP.md` | Frozen URL patterns, names and access rules |
 | `docs/TEAM_TASKS.md` | 3-member split, branches and merge order |
 | `docs/SYLLABUS_CHECKLIST.md` | Unit I–VI demos mapped to code |
-| `docs/SafeSphereSRS.pdf` | Source SRS |
+| `docs/SafeSphere_SRS.docx` | Current source SRS |
 
 ## Git and branches
 
