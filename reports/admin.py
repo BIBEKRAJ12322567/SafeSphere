@@ -7,16 +7,17 @@ from .models import EmergencyReport, HelpRequest
 class EmergencyReportAdmin(admin.ModelAdmin):
     list_display = (
         "id",
+        "title",
         "reporter",
-        "description",
         "location",
         "severity",
+        "contact_phone",
         "is_sos",
         "status",
         "created_at",
     )
     list_filter = ("is_sos", "status", "severity", "district")
-    search_fields = ("description", "location", "reporter__username")
+    search_fields = ("title", "description", "location", "contact_phone", "reporter__username")
     date_hierarchy = "created_at"
 
 
@@ -29,7 +30,8 @@ class HelpRequestAdmin(admin.ModelAdmin):
         "location",
         "people_affected",
         "severity",
+        "contact_phone",
         "status",
     )
     list_filter = ("status", "category", "severity", "district")
-    search_fields = ("description", "location", "requester__username")
+    search_fields = ("description", "location", "contact_phone", "requester__username")

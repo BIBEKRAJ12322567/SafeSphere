@@ -8,7 +8,7 @@ from config.choices import (
     PUNJAB_DISTRICTS,
     Severity,
 )
-from core.validators import validate_report_image
+from core.validators import validate_phone_number, validate_report_image
 
 
 class EmergencyReport(models.Model):
@@ -19,10 +19,14 @@ class EmergencyReport(models.Model):
         on_delete=models.CASCADE,
         related_name="emergency_reports",
     )
+    title = models.CharField(max_length=150)
     description = models.TextField()
     location = models.CharField(max_length=255)
     district = models.CharField(max_length=60, choices=PUNJAB_DISTRICTS, blank=True)
     severity = models.CharField(max_length=10, choices=Severity.choices)
+    contact_phone = models.CharField(
+        max_length=15, validators=[validate_phone_number], blank=True
+    )
     disaster = models.ForeignKey(
         "disasters.Disaster",
         on_delete=models.SET_NULL,
@@ -54,7 +58,7 @@ class EmergencyReport(models.Model):
 
     def __str__(self):
         prefix = "SOS: " if self.is_sos else ""
-        return f"{prefix}{self.description[:50]}"
+        return f"{prefix}{self.title}"
 
 
 class HelpRequest(models.Model):
@@ -71,6 +75,9 @@ class HelpRequest(models.Model):
     district = models.CharField(max_length=60, choices=PUNJAB_DISTRICTS, blank=True)
     people_affected = models.PositiveIntegerField(default=1)
     severity = models.CharField(max_length=10, choices=Severity.choices)
+    contact_phone = models.CharField(
+        max_length=15, validators=[validate_phone_number], blank=True
+    )
     status = models.CharField(
         max_length=20,
         choices=HelpRequestStatus.choices,

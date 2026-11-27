@@ -33,6 +33,7 @@ class ReportModelTests(TestCase):
     def make_report(self, **overrides):
         data = {
             "reporter": self.user,
+            "title": "Water entering homes",
             "description": "Water entering homes",
             "location": "Ward 5",
             "severity": Severity.HIGH,
@@ -65,6 +66,17 @@ class ReportModelTests(TestCase):
         self.assertEqual(list(EmergencyReport.objects.all()), [sos, ordinary])
         self.assertTrue(str(sos).startswith("SOS: "))
 
+    def test_title_and_contact_phone(self):
+        report = self.make_report(title="Gas leak", contact_phone="+919876543210")
+        report.full_clean()
+        self.assertEqual(report.title, "Gas leak")
+        self.assertEqual(report.contact_phone, "+919876543210")
+
+    def test_invalid_contact_phone_fails_validation(self):
+        report = self.make_report(contact_phone="123")
+        with self.assertRaises(ValidationError):
+            report.full_clean()
+
 
 class HelpRequestModelTests(TestCase):
     def setUp(self):
@@ -77,12 +89,27 @@ class HelpRequestModelTests(TestCase):
             description="Need food for family",
             location="Patiala",
             severity=Severity.MEDIUM,
+            contact_phone="9876543210",
         )
+        request.full_clean()
         self.assertEqual(request.status, HelpRequestStatus.PENDING)
         self.assertEqual(request.people_affected, 1)
         self.assertEqual(request.requester, self.user)
+        self.assertEqual(request.contact_phone, "9876543210")
         self.assertEqual(str(request), "Food help at Patiala")
         self.assertEqual(list(self.user.help_requests.all()), [request])
+
+    def test_invalid_help_request_phone_fails_validation(self):
+        request = HelpRequest.objects.create(
+            requester=self.user,
+            category=HelpCategory.WATER,
+            description="Need water",
+            location="Moga",
+            severity=Severity.HIGH,
+            contact_phone="abc",
+        )
+        with self.assertRaises(ValidationError):
+            request.full_clean()
 
     def test_requester_deletion_cascades(self):
         request = HelpRequest.objects.create(
