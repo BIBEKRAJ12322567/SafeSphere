@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Delete disaster | {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-7">
+  <h1 class="h3 mb-3">Delete disaster</h1>
+  <div class="alert alert-warning">
+    Delete <strong>{{ disaster.name }}</strong> and all of its alerts? This cannot be undone.
+  </div>
+  <form method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger">Yes, delete</button>
+    <a class="btn btn-link" href="{% url 'disasters:disaster_detail' pk=disaster.pk %}">Cancel</a>
+  </form>
+</div></div>
+{% endblock %}

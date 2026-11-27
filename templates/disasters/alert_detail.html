@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load status_badges %}
+
+{% block title %}{{ alert.title }} | {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start mb-4 gap-2">
+  <div>
+    <h1 class="h3 mb-1">{{ alert.title }}</h1>
+    <p class="text-muted mb-0"><a href="{% url 'disasters:disaster_detail' pk=alert.disaster_id %}">{{ alert.disaster.name }}</a> · {{ alert.created_at|date:"d-m-Y h:i A" }}</p>
+  </div>
+  {% if perms.disasters.change_alert or perms.disasters.delete_alert %}
+  <div class="d-flex gap-2">
+    {% if perms.disasters.change_alert %}<a class="btn btn-outline-primary" href="{% url 'disasters:alert_update' pk=alert.pk %}">Edit</a>{% endif %}
+    {% if perms.disasters.delete_alert %}<a class="btn btn-outline-danger" href="{% url 'disasters:alert_delete' pk=alert.pk %}">Delete</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="card"><div class="card-body">
+  <p>{{ alert.severity|status_badge }} {{ alert.status|status_badge }}</p>
+  {% if alert.affected_location %}<p><strong>Affected location:</strong> {{ alert.affected_location }}</p>{% endif %}
+  <p><strong>Message:</strong> {{ alert.message|linebreaks }}</p>
+  <div class="alert alert-light border" role="note">
+    <strong>Instructions</strong>
+    <div>{{ alert.instructions|linebreaks }}</div>
+  </div>
+</div></div>
+{% endblock %}

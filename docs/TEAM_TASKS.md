@@ -8,7 +8,7 @@
 | Member 2 | ____________________ | `disasters`, `resources` | `feature/disasters`, `feature/resources` | Disasters, alerts, guides, banner/session, check-in, contacts, checklist, recovery; resource directory, volunteer profile and tasks. |
 | Member 3 | ____________________ | `reports` | `feature/reports` | Emergency reports, SOS, help requests, hazard and damage reports, status workflows. |
 
-Fill in the names before the first merge. Every member must be able to explain their own app in the viva (NFR-M4).
+Fill in the names before the first merge. NFR-M4 requires tests in the same phase as each feature; every member must also be able to explain their own app in the viva (team rule).
 
 ## Foundation (on `main`)
 

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load status_badges %}
+
+{% block title %}Disasters | {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <h1 class="h3 mb-0">Disasters</h1>
+  {% if perms.disasters.add_disaster %}
+  <a class="btn btn-primary" href="{% url 'disasters:disaster_create' %}">New disaster</a>
+  {% endif %}
+</div>
+
+{% if disasters %}
+<div class="row g-3">
+  {% for disaster in disasters %}
+  <div class="col-md-6 col-lg-4">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h5"><a href="{% url 'disasters:disaster_detail' pk=disaster.pk %}">{{ disaster.name }}</a></h2>
+        <p class="mb-2">{{ disaster.get_disaster_type_display }} · {{ disaster.get_district_display|default:"—" }}</p>
+        <p class="mb-2">{{ disaster.severity|status_badge }} {{ disaster.status|status_badge }}</p>
+        <p class="card-text small text-muted">{{ disaster.description|truncatechars:100 }}</p>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<nav class="mt-4" aria-label="Disaster pages">
+  <ul class="pagination">
+    {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a></li>{% endif %}
+    <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+    {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a></li>{% endif %}
+  </ul>
+</nav>
+{% else %}
+<p class="text-muted">No disasters have been published yet.</p>
+{% endif %}
+{% endblock %}

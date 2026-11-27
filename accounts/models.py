@@ -7,7 +7,7 @@ from config.choices import PUNJAB_DISTRICTS, Role
 class Profile(models.Model):
     """Display-only role and contact details for the standard Django User.
 
-    Permissions come from Django Groups, never from ``role`` (FR-2.4).
+    Permissions come from Django Groups, never from ``role`` (FR-1.5).
     """
 
     user = models.OneToOneField(

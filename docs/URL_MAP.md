@@ -1,6 +1,6 @@
 # URL_MAP.md
 
-Frozen URL patterns. Names (`app:name`) and paths must not be renamed (NFR-M2). Access codes: **P** public, **L** logged in, **V** volunteer permission, **A** admin/staff. All pages extend `templates/base.html`.
+Frozen URL patterns. Names (`app:name`) and paths must not be renamed (NFR-M2). Access codes: **P** public, **L** logged in, **V** volunteer permission, **A** admin/staff. All pages extend `templates/base.html`. List pages are paginated at 10 items (NFR-P2).
 
 ## Core / accounts
 
@@ -16,18 +16,28 @@ Frozen URL patterns. Names (`app:name`) and paths must not be renamed (NFR-M2). 
 
 ## Disasters, alerts, guides
 
+Admin-only views below are protected with `@login_required` plus `@permission_required("disasters.<action>_<model>")` (Django Groups), never `Profile.role`.
+
 | Path | Name | View | Access | Method / notes |
 | --- | --- | --- | --- | --- |
-| `/alerts/` | `disasters:alert_list` | alert list | P | GET `?q=` keyword, `?district=` preferred filter, paginated 20 |
-| `/alerts/<int:pk>/` | `disasters:alert_detail` | alert detail | P | GET; 404 handler for unknown id |
-| `/alerts/dismiss/` | `disasters:alert_dismiss` | dismiss banner | P | POST; stores alert id in session |
-| `/alerts/preferred-location/` | `disasters:preferred_location` | save district | P | POST; stores district in session |
-| `/guides/` | `disasters:guide_list` | guide list | P | GET `?type=` filter |
-| `/guides/<int:pk>/` | `disasters:guide_detail` | guide detail | P | GET |
-| `/check-in/` | `disasters:check_in` | check-in | L | GET/POST; only when an active disaster exists |
-| `/contacts/` | `disasters:contact_list` | contacts | L | GET/POST; own emergency services entries |
-| `/checklist/` | `disasters:checklist` | checklist | L | GET/POST; progress percentage |
-| `/recovery/` | `disasters:recovery_list` | recovery updates | P | GET; newest first |
+| `/disasters/` | `disasters:disaster_list` | disaster list | P | GET; paginated 10 |
+| `/disasters/<int:pk>/` | `disasters:disaster_detail` | disaster detail | P | GET; 404 for unknown id |
+| `/disasters/new/` | `disasters:disaster_create` | create disaster | A | GET form / POST save, PRG + message |
+| `/disasters/<int:pk>/edit/` | `disasters:disaster_update` | edit disaster | A | GET form / POST save, PRG + message |
+| `/disasters/<int:pk>/delete/` | `disasters:disaster_delete` | delete disaster | A | GET confirmation / POST delete, PRG + message |
+| `/alerts/` | `disasters:alert_list` | alert list | P | GET `?status=active\|resolved\|all`, `?disaster_type=`; paginated 10; history via status filter |
+| `/alerts/<int:pk>/` | `disasters:alert_detail` | alert detail | P | GET; 404 for unknown id |
+| `/alerts/new/` | `disasters:alert_create` | create alert | A | GET form / POST save, PRG + message |
+| `/alerts/<int:pk>/edit/` | `disasters:alert_update` | edit alert | A | GET form / POST save, PRG + message |
+| `/alerts/<int:pk>/delete/` | `disasters:alert_delete` | delete alert | A | GET confirmation / POST delete, PRG + message |
+| `/alerts/dismiss/` | `disasters:alert_dismiss` | dismiss banner | P | POST `alert_id` (repeatable) + safe `next`; stores ids in session |
+| `/alerts/preferred-location/` | `disasters:preferred_location` | save district | P | POST; **Phase 8** (not yet implemented) |
+| `/guides/` | `disasters:guide_list` | guide list | P | GET `?q=` search, `?type=` filter; paginated 10 |
+| `/guides/<slug:slug>/` | `disasters:guide_detail` | guide detail | P | GET by unique slug; 404 for unknown slug (replaces earlier `<int:pk>` draft) |
+| `/check-in/` | `disasters:check_in` | check-in | L | GET/POST; **Phase 8** (only when an active disaster exists) |
+| `/contacts/` | `disasters:contact_list` | contacts | L | GET/POST; **Phase 8** emergency services directory |
+| `/checklist/` | `disasters:checklist` | checklist | L | GET/POST; **Phase 8** progress percentage |
+| `/recovery/` | `disasters:recovery_list` | recovery updates | P | GET; **Phase 8** newest first |
 
 ## Reports
 

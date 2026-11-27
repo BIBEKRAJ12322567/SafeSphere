@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Safety guides | {{ site_name }}{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-4">Safety guides</h1>
+
+<form class="row g-2 mb-4" method="get">
+  <div class="col-md-6">
+    <label class="form-label" for="q">Search</label>
+    <input class="form-control" type="search" id="q" name="q" value="{{ query }}" placeholder="Title or content">
+  </div>
+  <div class="col-md-4">
+    <label class="form-label" for="type">Disaster type</label>
+    <select class="form-select" id="type" name="type">
+      <option value="">All types</option>
+      {% for value, label in type_choices %}
+      <option value="{{ value }}" {% if type_filter == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-2 d-flex align-items-end">
+    <button type="submit" class="btn btn-outline-primary w-100">Search</button>
+  </div>
+</form>
+
+{% if guides %}
+<div class="list-group mb-4">
+  {% for guide in guides %}
+  <div class="list-group-item">
+    <h2 class="h5 mb-1"><a href="{% url 'disasters:guide_detail' slug=guide.slug %}">{{ guide.title }}</a></h2>
+    <p class="mb-0 small text-muted">{{ guide.get_disaster_type_display }}</p>
+  </div>
+  {% endfor %}
+</div>
+<nav aria-label="Guide pages">
+  <ul class="pagination">
+    {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?q={{ query }}&type={{ type_filter }}&page={{ page_obj.previous_page_number }}">Previous</a></li>{% endif %}
+    <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+    {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?q={{ query }}&type={{ type_filter }}&page={{ page_obj.next_page_number }}">Next</a></li>{% endif %}
+  </ul>
+</nav>
+{% else %}
+<p class="text-muted">No guides available for these filters.</p>
+{% endif %}
+{% endblock %}
