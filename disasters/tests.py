@@ -182,6 +182,27 @@ class Phase5PublicAccessTests(TestCase):
         second = self.client.get(reverse("disasters:alert_list"), {"page": 2})
         self.assertEqual(len(second.context["page_obj"].object_list), 2)
 
+    def test_disaster_and_guide_lists_are_also_ten_per_page(self):
+        for index in range(12):
+            Disaster.objects.create(
+                name=f"Extra disaster {index}",
+                disaster_type=DisasterType.FLOOD,
+                district="moga",
+            )
+        disaster_page = self.client.get(reverse("disasters:disaster_list"))
+        self.assertEqual(len(disaster_page.context["page_obj"].object_list), 10)
+        self.assertTrue(disaster_page.context["page_obj"].has_next())
+
+        for index in range(12):
+            SafetyGuide.objects.create(
+                title=f"Extra guide {index}",
+                disaster_type=DisasterType.FIRE,
+                content="Content",
+            )
+        guide_page = self.client.get(reverse("disasters:guide_list"))
+        self.assertEqual(len(guide_page.context["page_obj"].object_list), 10)
+        self.assertTrue(guide_page.context["page_obj"].has_next())
+
     def test_alert_detail_renders_instructions(self):
         alert = self.make_alert("Detailed alert")
         response = self.client.get(reverse("disasters:alert_detail", args=[alert.pk]))

@@ -23,7 +23,7 @@ def _page(request, queryset, per_page):
 
 def disaster_list(request):
     """Public paginated list of disasters."""
-    page_obj = _page(request, Disaster.objects.all(), 20)
+    page_obj = _page(request, Disaster.objects.all(), 10)
     return render(
         request,
         "disasters/disaster_list.html",
@@ -75,7 +75,7 @@ def alert_detail(request, pk):
 
 
 def guide_list(request):
-    """Public guide list with GET search and disaster-type filter."""
+    """Public guide list with GET search and disaster-type filter, 10 per page."""
     query = request.GET.get("q", "").strip()
     guide_type = request.GET.get("type", "")
     if guide_type not in {value for value, _label in DisasterType.choices}:
@@ -87,7 +87,7 @@ def guide_list(request):
     if guide_type:
         queryset = queryset.filter(disaster_type=guide_type)
 
-    page_obj = _page(request, queryset, 20)
+    page_obj = _page(request, queryset, 10)
     return render(
         request,
         "disasters/guide_list.html",
