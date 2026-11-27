@@ -106,10 +106,21 @@ class ContactCategory(TextChoices):
 
 
 class Availability(TextChoices):
+    """Volunteer availability (not the Resource availability status)."""
+
     ANY = "any", "Any time"
     WEEKDAYS = "weekdays", "Weekdays"
     WEEKENDS = "weekends", "Weekends"
     EVENINGS = "evenings", "Evenings"
+
+
+class ResourceAvailability(TextChoices):
+    """Resource directory availability status (team addition to the SRS)."""
+
+    AVAILABLE = "available", "Available"
+    LIMITED = "limited", "Limited"
+    FULL = "full", "Full"
+    CLOSED = "closed", "Closed"
 
 
 # Punjab districts (India). Used by location dropdowns and the session filter.
@@ -167,4 +178,8 @@ STATUS_BADGE_CLASSES = {
     "critical": "danger",
     "rejected": "danger",
     "closed": "secondary",
+    # Resource availability status (team addition).
+    "available": "success",
+    "limited": "warning",
+    "full": "danger",
 }

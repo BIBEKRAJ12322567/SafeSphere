@@ -73,6 +73,7 @@ class BadgeFilterTests(SimpleTestCase):
             EmergencyReportStatus,
             HazardReportStatus,
             HelpRequestStatus,
+            ResourceAvailability,
             Severity,
             VolunteerTaskStatus,
         )
@@ -86,6 +87,29 @@ class BadgeFilterTests(SimpleTestCase):
             VolunteerTaskStatus,
             HazardReportStatus,
             DamageReportStatus,
+            ResourceAvailability,
         )
         values = {value for enum in choices for value, _label in enum.choices}
         self.assertTrue(values.issubset(STATUS_BADGE_CLASSES.keys()))
+
+
+class PhoneValidatorTests(SimpleTestCase):
+    def test_valid_numbers(self):
+        from core.validators import validate_phone_number
+
+        for number in ("9876543210", "+919876543210", "+1 1234567890".replace(" ", "")):
+            validate_phone_number(number)
+
+    def test_invalid_numbers(self):
+        from django.core.exceptions import ValidationError
+
+        from core.validators import validate_phone_number
+
+        for number in ("12345", "abcdefghij", "++9876543210", "98765432101234"):
+            with self.assertRaises(ValidationError):
+                validate_phone_number(number)
+
+    def test_blank_is_allowed(self):
+        from core.validators import validate_phone_number
+
+        validate_phone_number("")
