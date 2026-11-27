@@ -1,3 +1,87 @@
+from django.conf import settings
 from django.db import models
 
-# Create your models here.
+from config.choices import (
+    EmergencyReportStatus,
+    HelpCategory,
+    HelpRequestStatus,
+    PUNJAB_DISTRICTS,
+    Severity,
+)
+from core.validators import validate_report_image
+
+
+class EmergencyReport(models.Model):
+    """Citizen emergency report, optionally flagged as one-click SOS (Must-tier)."""
+
+    reporter = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="emergency_reports",
+    )
+    description = models.TextField()
+    location = models.CharField(max_length=255)
+    district = models.CharField(max_length=60, choices=PUNJAB_DISTRICTS, blank=True)
+    severity = models.CharField(max_length=10, choices=Severity.choices)
+    disaster = models.ForeignKey(
+        "disasters.Disaster",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="emergency_reports",
+    )
+    is_sos = models.BooleanField(default=False)
+    status = models.CharField(
+        max_length=20,
+        choices=EmergencyReportStatus.choices,
+        default=EmergencyReportStatus.PENDING,
+    )
+    photo = models.ImageField(
+        upload_to="reports/emergency/",
+        validators=[validate_report_image],
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        # SOS reports are always listed before ordinary reports (FR-5.4).
+        ordering = ["-is_sos", "-created_at", "-pk"]
+        indexes = [
+            models.Index(fields=["is_sos", "-created_at"], name="report_sos_created_idx"),
+            models.Index(fields=["status", "-created_at"], name="report_status_created_idx"),
+        ]
+
+    def __str__(self):
+        prefix = "SOS: " if self.is_sos else ""
+        return f"{prefix}{self.description[:50]}"
+
+
+class HelpRequest(models.Model):
+    """A request for practical help; many volunteers may serve one request."""
+
+    requester = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="help_requests",
+    )
+    category = models.CharField(max_length=20, choices=HelpCategory.choices)
+    description = models.TextField()
+    location = models.CharField(max_length=255)
+    district = models.CharField(max_length=60, choices=PUNJAB_DISTRICTS, blank=True)
+    people_affected = models.PositiveIntegerField(default=1)
+    severity = models.CharField(max_length=10, choices=Severity.choices)
+    status = models.CharField(
+        max_length=20,
+        choices=HelpRequestStatus.choices,
+        default=HelpRequestStatus.PENDING,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["status", "-created_at"], name="help_status_created_idx")]
+
+    def __str__(self):
+        return f"{self.get_category_display()} help at {self.location}"
