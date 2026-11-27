@@ -1,0 +1,123 @@
+SafeSphere: Final Master Plan (v-final)
+
+Verdict on ChatGPT's review: its corrections are good and I accept 5 of 6. One point (multiple volunteers per help request) was already supported by my design, and I add a small fix to it. I also found 3 extra problems it missed. Below is the plan with everything merged. This is the version to freeze.
+
+1. What I accepted, rejected or added
+Item	Decision
+Groups = authority for permissions, Profile.role = display	Accept (see Section 3)
+Multiple volunteers per help request	Already true (many VolunteerTask rows can point to one HelpRequest). Added a unique constraint so one volunteer can't get the same request twice
+DB constraints	Accept, with a fix for SafetyCheckIn (below)
+TextChoices for statuses	Accept, and added separate statuses for Hazard and Damage
+Real dashboard statistics from the ORM	Accept
+500 page needs DEBUG=False	Accept, with extra setup notes
+Build Must models first	Accept, and I fixed the contradiction with Phase 4
+
+3 problems it missed:
+
+SafetyCheckIn uniqueness breaks with a null disaster. SQLite treats NULL values as different from each other, so "one check-in per user per disaster" doesn't work if disaster is optional. Fix: make disaster required and use update_or_create(user, disaster). The check-in page only opens when an active disaster exists.
+Migration conflicts in a group. Models in other apps reference User, Disaster and HelpRequest. Fix: the accounts and disasters owners push their first migrations early, and everyone pulls before running makemigrations. Never commit db.sqlite3; each member runs a seed script instead.
+Phase 4 said "all models". That contradicts "Must first". Fix: Phase 4 creates only the Must-tier models, and each Should-tier model is added in the phase of its own feature.
+2. Frozen decisions
+Component	Decision
+Project	SafeSphere: Prepare. Respond. Recover.
+Stack	Python 3.11+, Django 5.x, HTML/CSS/Bootstrap 5/JS, SQLite
+Apps (5)	core, accounts, disasters, reports, resources
+User model	Django User + Profile (OneToOne). No custom AbstractUser
+Roles	Citizen, Volunteer, Admin
+Statuses	Django TextChoices in each model
+Collaboration	Git + GitHub, one branch per member
+3. Roles and permissions (final design)
+Profile.role is chosen at registration (Citizen or Volunteer only; Admin is never self-selectable, it is set from Django Admin).
+A post_save signal on Profile puts the user in the matching Group, and moves them if the role changes.
+Views check Groups/permissions (@login_required, @permission_required or user_passes_test), never Profile.role.
+Templates use {% if perms.app.permission %} for showing buttons.
+Management command setup_groups creates the three groups and their permissions.
+
+Exam callout: a likely viva question is "why not check the role field directly?" Answer: Groups are Django's built-in, auditable permission system, and the role field is for display only.
+
+4. Models (16 total, built in tiers)
+App	Must-tier models (Phase 4)	Should-tier (added later)
+accounts	Profile	none
+disasters	Disaster, Alert, SafetyGuide	ChecklistItem, UserChecklistProgress, EmergencyContact, SafetyCheckIn, RecoveryUpdate
+reports	EmergencyReport (is_sos flag), HelpRequest	HazardReport, DamageReport
+resources	Resource, VolunteerProfile	VolunteerTask
+core	none	none
+
+Constraints:
+
+Model	Constraint
+Profile, VolunteerProfile	OneToOne with User
+UserChecklistProgress	unique (user, item)
+SafetyCheckIn	unique (user, disaster), disaster required
+VolunteerTask	unique (volunteer, help_request)
+
+Status choices (exact values, defined with TextChoices):
+
+Model	Values
+Severity (shared)	low, medium, high, critical
+EmergencyReport	pending, under_review, responding, resolved
+HelpRequest	pending, assigned, in_progress, fulfilled
+VolunteerTask	assigned, accepted, completed
+HazardReport	reported, verified, fixed, rejected
+DamageReport	submitted, verified, assessed, closed
+Alert / Disaster	active, resolved
+5. Features
+
+MUST: auth + roles + profile, dashboard, disasters and alerts, safety guides, emergency report with SOS, help requests, resource directory, volunteer registration, customised Django Admin.
+
+SHOULD: hazard reports, "I'm Safe" check-in, emergency contacts, preparedness checklist, volunteer task assignment, damage reports, recovery updates.
+
+COULD: map, email notifications, weather API, drills, chat.
+
+Dashboard rule: every number comes from ORM queries (.count(), .filter(), Count() aggregation). Nothing hardcoded.
+
+Active alerts = Alert with status active
+Emergency reports = all EmergencyReport
+Volunteers = VolunteerProfile count
+Open help requests = HelpRequest excluding fulfilled
+6. Syllabus checklist, with demo for each
+Unit	Demo to prepare
+I	Show startproject, startapp, manage.py commands and folder structure
+II	URL parameter page (/alerts/<int:pk>/), GET search, custom 404
+III	base.html inheritance, {% for %}/{% if %} on alerts, Debug Toolbar, python manage.py test
+IV	A form with a validation error, then a valid submit with redirect, {% csrf_token %}
+V	Shell: insert, update, delete, a FK query; migrations; Admin; Groups
+VI	Protected page redirects to login, dismissed banner (session), last-visit cookie
+
+Session/cookie features (frozen): dismissible alert banner (session), preferred location filter (session), last visit (cookie).
+
+Testing the 500 page: set DEBUG=False, add ALLOWED_HOSTS=["localhost","127.0.0.1"], and run python manage.py runserver --insecure so static files still load. Test it with a view that deliberately raises an exception, and remove that view afterwards.
+
+7. Development phases
+Phase	Work
+1	Docs, setup, 5 apps, settings.py, GitHub
+2	base.html, navbar, homepage, static dashboard layout (placeholder cards), 404/500 pages
+3	Auth, Profile, signal, setup_groups command
+4	Must-tier models only, migrations, Admin registration
+5	Disasters, alerts, safety guides, alert banner (session)
+6	Emergency report, SOS, help requests, status tracking
+7	Resources, volunteer registration
+8	Real dashboard statistics, Should-tier models and features, permissions
+9	Cookie, debugging note, test cleanup, UI polish
+10	Integration, README, seed data, demo and viva practice
+
+Write tests.py in the same phase as each feature. Deployment stays optional.
+
+8. Documents to create before coding (in docs/)
+
+PROJECT_CONTEXT.md · FEATURES.md · DATABASE_SCHEMA.md · URL_MAP.md · TEAM_TASKS.md · SYLLABUS_CHECKLIST.md (plus the root README.md)
+
+Team split:
+
+5 members: one app each, with core as integration.
+3 members: accounts + core, disasters + resources, reports.
+2 members: split by backend-heavy apps versus UI-heavy apps.
+
+Merge order: accounts → disasters → reports → resources → core. Only the core owner edits base.html.
+
+9. Rules for vibe coding
+Paste PROJECT_CONTEXT.md + DATABASE_SCHEMA.md at the start of every AI session.
+One feature per prompt.
+Run, test and commit after every working step.
+Never accept renamed models, fields or URLs.
+Everyone must be able to explain their own app in the viva.

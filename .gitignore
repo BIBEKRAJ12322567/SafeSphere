@@ -1,0 +1,25 @@
+# Secrets and local data
+.env
+.env.*
+!.env.example
+db.sqlite3
+db.sqlite3-journal
+*.sqlite3
+media/
+staticfiles/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Editors and OS
+.idea/
+.vscode/
+*.log
+.DS_Store
+Thumbs.db

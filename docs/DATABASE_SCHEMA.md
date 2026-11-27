@@ -1,0 +1,118 @@
+# DATABASE_SCHEMA.md
+
+Frozen schema for SafeSphere. Model, field and URL names here are **not** to be renamed (NFR-M2). All classes below use Django 5 conventions; `TextChoices` values live in `config/choices.py`. Field names and constraints are the implementation contract for all apps.
+
+## Shared choices (`config/choices.py`)
+
+| Class | Values (label) |
+| --- | --- |
+| `Severity` | `low`, `medium`, `high`, `critical` |
+| `Role` | `citizen`, `volunteer`, `admin` (display only; never self-selectable) |
+| `DisasterStatus`, `AlertStatus` | `active`, `resolved` |
+| `EmergencyReportStatus` | `pending`, `under_review`, `responding`, `resolved` |
+| `HelpRequestStatus` | `pending`, `assigned`, `in_progress`, `fulfilled` |
+| `VolunteerTaskStatus` | `assigned`, `accepted`, `completed` |
+| `HazardReportStatus` | `reported`, `verified`, `fixed`, `rejected` |
+| `DamageReportStatus` | `submitted`, `verified`, `assessed`, `closed` |
+| `DisasterType` | `flood`, `earthquake`, `cyclone`, `landslide`, `fire`, `heatwave`, `pandemic`, `other` |
+| `ResourceType` | `shelter`, `hospital`, `food`, `water`, `medical`, `rescue`, `other` |
+| `HelpCategory` | `food`, `water`, `shelter`, `medical`, `rescue`, `other` |
+| `ContactCategory` | `police`, `fire`, `ambulance`, `hospital`, `disaster_control`, `other` |
+| `Availability` | `any`, `weekdays`, `weekends`, `evenings` |
+| `PUNJAB_DISTRICTS` | Amritsar, Barnala, Bathinda, Faridkot, Fatehgarh Sahib, Fazilka, Ferozepur, Gurdaspur, Hoshiarpur, Jalandhar, Kapurthala, Ludhiana, Malerkotla, Mansa, Moga, Mohali, Pathankot, Patiala, Rupnagar, Sangrur, Shahid Bhagat Singh Nagar, Sri Muktsar Sahib, Tarn Taran |
+
+All models include `created_at = DateTimeField(auto_now_add=True)` and `updated_at = DateTimeField(auto_now=True)` unless stated otherwise.
+
+## Image uploads
+
+`EmergencyReport.photo`, `HazardReport.photo` and `DamageReport.photo` are `ImageField(upload_to=..., blank=True)` using the shared validator in `core/validators.py`:
+
+- Content type must be `image/jpeg` or `image/png`
+- Maximum size 5 MB (5 × 1024 × 1024 bytes)
+- Stored under `media/` with `MEDIA_URL="/media/"`; `media/` is gitignored
+
+## accounts (Must)
+
+### Profile
+| Field | Type / options |
+| --- | --- |
+| `user` | `OneToOneField(User, on_delete=CASCADE, related_name="profile")` |
+| `role` | `CharField(Role.choices, default=Role.CITIZEN)` — display only |
+| `phone` | `CharField(max_length=15, blank=True)` |
+| `address` | `CharField(max_length=255, blank=True)` |
+| `district` | `CharField(max_length=60, choices=PUNJAB_DISTRICTS, blank=True)` |
+
+Constraint: one-to-one with `User` implies unique. A `post_save` signal on `User` creates the `Profile`; a `post_save` signal on `Profile` syncs Groups without touching superusers/Admin.
+
+## disasters (Must: 3, Should: 5)
+
+### Disaster (Must)
+`name` CharField(150) · `disaster_type` DisasterType · `district` PUNJAB_DISTRICTS · `location` CharField(255, blank=True) · `description` TextField(blank=True) · `severity` Severity(default=medium) · `status` DisasterStatus(default=active) · `start_date` DateField(null=True, blank=True) · `end_date` DateField(null=True, blank=True)
+
+### Alert (Must)
+`disaster` FK(Disaster, on_delete=CASCADE, related_name="alerts") · `title` CharField(150) · `message` TextField · `severity` Severity · `status` AlertStatus(default=active) · index on (`status`, `-created_at`)
+
+### SafetyGuide (Must)
+`title` CharField(150) · `disaster_type` DisasterType · `content` TextField
+
+### ChecklistItem (Should)
+`title` CharField(150) · `description` TextField(blank=True) · `sort_order` PositiveSmallIntegerField(default=0) · `is_active` BooleanField(default=True)
+
+### UserChecklistProgress (Should)
+`user` FK(User, CASCADE) · `item` FK(ChecklistItem, CASCADE) · `completed_at` DateTimeField(auto_now_add=True)
+**Constraint:** `UniqueConstraint(fields=["user", "item"], name="unique_user_checklist_item")`
+
+### EmergencyContact (Should)
+`user` FK(User, CASCADE, related_name="emergency_contacts") · `name` CharField(100) · `phone` CharField(15) · `category` ContactCategory · `description` TextField(blank=True)
+*An emergency services directory entry, not a personal relationship.*
+
+### SafetyCheckIn (Should)
+`user` FK(User, CASCADE) · `disaster` FK(Disaster, CASCADE) — **required** · `note` TextField(blank=True) · `checked_in_at` DateTimeField(auto_now=True)
+**Constraint:** `UniqueConstraint(fields=["user", "disaster"], name="unique_user_disaster_checkin")`. Use `update_or_create(user=..., disaster=...)`; SQLite treats NULLs as distinct, so the FK is never nullable.
+
+### RecoveryUpdate (Should)
+`disaster` FK(Disaster, CASCADE, related_name="recovery_updates") · `title` CharField(150) · `message` TextField · index on `-created_at`
+
+## reports (Must: 2, Should: 2)
+
+### EmergencyReport (Must)
+`reporter` FK(User, CASCADE, related_name="emergency_reports") · `description` TextField · `location` CharField(255) · `district` PUNJAB_DISTRICTS(blank=True) · `severity` Severity · `disaster` FK(Disaster, SET_NULL, null=True, blank=True) · `is_sos` BooleanField(default=False) · `status` EmergencyReportStatus(default=pending) · `photo` ImageField(upload_to="reports/emergency/", validators=[validate_report_image], blank=True)
+**Indexes:** (`is_sos`, `-created_at`), (`status`, `-created_at`). Admin ordering puts `is_sos` first.
+
+### HelpRequest (Must)
+`requester` FK(User, CASCADE, related_name="help_requests") · `category` HelpCategory · `description` TextField · `location` CharField(255) · `district` PUNJAB_DISTRICTS(blank=True) · `people_affected` PositiveIntegerField(default=1) · `severity` Severity · `status` HelpRequestStatus(default=pending)
+
+### HazardReport (Should)
+`reporter` FK(User, CASCADE, related_name="hazard_reports") · `title` CharField(150) · `description` TextField · `location` CharField(255) · `severity` Severity · `status` HazardReportStatus(default=reported) · `photo` ImageField(upload_to="reports/hazard/", validators=[validate_report_image], blank=True)
+
+### DamageReport (Should)
+`reporter` FK(User, CASCADE, related_name="damage_reports") · `description` TextField · `location` CharField(255) · `severity` Severity · `disaster` FK(Disaster, SET_NULL, null=True, blank=True) · `status` DamageReportStatus(default=submitted) · `photo` ImageField(upload_to="reports/damage/", validators=[validate_report_image], blank=True)
+
+## resources (Must: 2, Should: 1)
+
+### Resource (Must)
+`name` CharField(150) · `resource_type` ResourceType · `district` PUNJAB_DISTRICTS · `address` CharField(255) · `contact_number` CharField(15) · `availability_notes` TextField(blank=True) · `latitude` DecimalField(max_digits=9, decimal_places=6, null=True, blank=True) · `longitude` DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+*Coordinates are nullable from the first migration so the conditional map needs no new migration.*
+
+### VolunteerProfile (Must)
+`user` OneToOneField(User, CASCADE, related_name="volunteer_profile") · `skills` TextField · `availability` Availability(default=any) · `preferred_district` PUNJAB_DISTRICTS(blank=True) · `phone` CharField(15, blank=True) · `bio` TextField(blank=True)
+**Constraint:** one-to-one with `User`.
+
+### VolunteerTask (Should)
+`volunteer` FK(VolunteerProfile, CASCADE, related_name="tasks") · `help_request` FK(HelpRequest, CASCADE, related_name="volunteer_tasks") · `status` VolunteerTaskStatus(default=assigned) · `note` TextField(blank=True) · `assigned_at` DateTimeField(auto_now_add=True)
+**Constraint:** `UniqueConstraint(fields=["volunteer", "help_request"], name="unique_volunteer_help_request")`
+
+## core
+
+No models. Shared code: `config/choices.py`, `core/validators.py`, `core/templatetags/status_badges.py` (`status_badge` and `badge_class` filters), templates and static assets.
+
+## Model count
+
+`accounts` 1 + `disasters` 8 + `reports` 4 + `resources` 3 + `core` 0 = **16 models**.
+
+## Database rules
+
+- SQLite in development (`db.sqlite3`, never committed); swap only `DATABASES` to change engine (NFR-T2).
+- `makemigrations` is run per app after each model change; migrations are committed, the database file is not.
+- Merge order `accounts` → `disasters` → `reports` → `resources` → `core`; pull before running `makemigrations`.
+- All seeded data is created with `get_or_create` / `update_or_create` so `seed_demo_data` is idempotent.

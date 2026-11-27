@@ -1,0 +1,78 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ site_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/site.css' %}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark" aria-label="Main navigation">
+    <div class="container">
+      <a class="navbar-brand fw-bold" href="/">{{ site_name }}</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+              aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+          <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
+          <li class="nav-item"><a class="nav-link" href="/alerts/">Alerts</a></li>
+          <li class="nav-item"><a class="nav-link" href="/guides/">Safety Guides</a></li>
+          <li class="nav-item"><a class="nav-link" href="/resources/">Resources</a></li>
+          {% if user.is_authenticated %}
+          <li class="nav-item"><a class="nav-link" href="/dashboard/">Dashboard</a></li>
+          {% endif %}
+          {% if user.is_staff %}
+          <li class="nav-item"><a class="nav-link" href="/admin/">Admin</a></li>
+          {% endif %}
+        </ul>
+        <ul class="navbar-nav ms-auto mb-2 mb-lg-0 align-items-lg-center">
+          {% if user.is_authenticated %}
+          <li class="nav-item me-lg-2">
+            <a class="btn btn-danger fw-bold sos-button" href="/reports/sos/" role="button">SOS</a>
+          </li>
+          <li class="nav-item"><span class="navbar-text me-lg-2">{{ user.username }}</span></li>
+          <li class="nav-item"><a class="nav-link" href="/accounts/profile/">Profile</a></li>
+          <li class="nav-item">
+            <form action="/accounts/logout/" method="post" class="d-inline">{% csrf_token %}
+              <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>
+            </form>
+          </li>
+          {% else %}
+          <li class="nav-item"><a class="nav-link" href="/accounts/login/">Login</a></li>
+          <li class="nav-item"><a class="btn btn-primary btn-sm" href="/accounts/signup/">Register</a></li>
+          {% endif %}
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  {% block alert_banner %}{% endblock %}
+
+  <div class="container py-4">
+    {% if messages %}
+      {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+      {% endfor %}
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </div>
+
+  <footer class="bg-light border-top py-3 mt-auto">
+    <div class="container text-center small">
+      <p class="mb-1">{{ site_name }} — {{ site_tagline }}</p>
+      <p class="mb-0 text-danger fw-semibold">{{ safety_notice }}</p>
+    </div>
+  </footer>
+
+  <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>
