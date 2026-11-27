@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 
-from config.choices import Availability, ResourceType
+from config.choices import Availability, ResourceAvailability, ResourceType
 
 from .models import Resource, VolunteerProfile
 
@@ -21,8 +21,28 @@ class ResourceModelTests(TestCase):
         )
         self.assertIsNone(resource.latitude)
         self.assertIsNone(resource.longitude)
+        self.assertIsNone(resource.capacity)
+        self.assertEqual(resource.availability_status, ResourceAvailability.AVAILABLE)
         self.assertEqual(resource.availability_notes, "")
         self.assertEqual(str(resource), "City Hospital (Hospital)")
+
+    def test_capacity_and_availability_status(self):
+        resource = Resource.objects.create(
+            name="Relief Camp",
+            resource_type=ResourceType.SHELTER,
+            district="patiala",
+            address="Ground",
+            contact_number="9999999999",
+            capacity=250,
+            availability_status=ResourceAvailability.LIMITED,
+        )
+        resource.full_clean()
+        self.assertEqual(resource.capacity, 250)
+        self.assertEqual(resource.availability_status, "limited")
+        self.assertEqual(
+            [value for value, _label in ResourceAvailability.choices],
+            ["available", "limited", "full", "closed"],
+        )
 
     def test_coordinates_can_be_saved_without_extra_migration(self):
         resource = Resource.objects.create(

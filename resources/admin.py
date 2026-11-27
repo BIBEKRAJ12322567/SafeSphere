@@ -5,8 +5,16 @@ from .models import Resource, VolunteerProfile
 
 @admin.register(Resource)
 class ResourceAdmin(admin.ModelAdmin):
-    list_display = ("name", "resource_type", "district", "contact_number", "updated_at")
-    list_filter = ("resource_type", "district")
+    list_display = (
+        "name",
+        "resource_type",
+        "district",
+        "availability_status",
+        "capacity",
+        "contact_number",
+        "updated_at",
+    )
+    list_filter = ("resource_type", "district", "availability_status")
     search_fields = ("name", "address", "contact_number", "availability_notes")
 
 
