@@ -11,7 +11,7 @@
 <body>
   <nav class="navbar navbar-expand-lg navbar-dark bg-dark" aria-label="Main navigation">
     <div class="container">
-      <a class="navbar-brand fw-bold" href="/">{{ site_name }}</a>
+      <a class="navbar-brand fw-bold" href="{% url 'core:home' %}">{{ site_name }}</a>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
               aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
         <span class="navbar-toggler-icon"></span>
@@ -23,7 +23,7 @@
           <li class="nav-item"><a class="nav-link" href="/guides/">Safety Guides</a></li>
           <li class="nav-item"><a class="nav-link" href="/resources/">Resources</a></li>
           {% if user.is_authenticated %}
-          <li class="nav-item"><a class="nav-link" href="/dashboard/">Dashboard</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'core:dashboard' %}">Dashboard</a></li>
           {% endif %}
           {% if user.is_staff %}
           <li class="nav-item"><a class="nav-link" href="/admin/">Admin</a></li>
@@ -35,15 +35,15 @@
             <a class="btn btn-danger fw-bold sos-button" href="/reports/sos/" role="button">SOS</a>
           </li>
           <li class="nav-item"><span class="navbar-text me-lg-2">{{ user.username }}</span></li>
-          <li class="nav-item"><a class="nav-link" href="/accounts/profile/">Profile</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'accounts:profile' %}">Profile</a></li>
           <li class="nav-item">
-            <form action="/accounts/logout/" method="post" class="d-inline">{% csrf_token %}
+            <form action="{% url 'accounts:logout' %}" method="post" class="d-inline">{% csrf_token %}
               <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>
             </form>
           </li>
           {% else %}
-          <li class="nav-item"><a class="nav-link" href="/accounts/login/">Login</a></li>
-          <li class="nav-item"><a class="btn btn-primary btn-sm" href="/accounts/signup/">Register</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'accounts:login' %}">Login</a></li>
+          <li class="nav-item"><a class="btn btn-primary btn-sm" href="{% url 'accounts:signup' %}">Register</a></li>
           {% endif %}
         </ul>
       </div>

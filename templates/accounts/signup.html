@@ -19,7 +19,7 @@
       </div>
       {% endfor %}
       <button type="submit" class="btn btn-primary">Register</button>
-      <a class="btn btn-link" href="/accounts/login/">Already registered? Log in</a>
+      <a class="btn btn-link" href="{% url 'accounts:login' %}">Already registered? Log in</a>
     </form>
   </div></div>
   <p class="text-muted small mt-3">Admin accounts are never created here — they are set in Django Admin.</p>
