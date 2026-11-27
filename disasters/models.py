@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils.text import slugify
 
 from config.choices import (
     DisasterStatus,
@@ -41,6 +42,8 @@ class Alert(models.Model):
     )
     title = models.CharField(max_length=150)
     message = models.TextField()
+    affected_location = models.CharField(max_length=255, blank=True)
+    instructions = models.TextField()
     severity = models.CharField(max_length=10, choices=Severity.choices)
     status = models.CharField(
         max_length=10, choices=DisasterStatus.choices, default=DisasterStatus.ACTIVE
@@ -62,6 +65,7 @@ class SafetyGuide(models.Model):
     """Admin-authored guidance filtered by disaster type (Must-tier, Phase 4)."""
 
     title = models.CharField(max_length=150)
+    slug = models.SlugField(max_length=160, unique=True, blank=True)
     disaster_type = models.CharField(max_length=20, choices=DisasterType.choices)
     content = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
@@ -69,6 +73,23 @@ class SafetyGuide(models.Model):
 
     class Meta:
         ordering = ["title"]
+
+    def save(self, *args, **kwargs):
+        """Auto-fill a unique slug from the title (team addition to the SRS)."""
+        if not self.slug:
+            base = slugify(self.title)[:150] or "guide"
+            slug, number = base, 2
+            while (
+                type(self)
+                .objects.filter(slug=slug)
+                .exclude(pk=self.pk)
+                .exists()
+            ):
+                suffix = f"-{number}"
+                slug = f"{base[: 160 - len(suffix)]}{suffix}"
+                number += 1
+            self.slug = slug
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.title

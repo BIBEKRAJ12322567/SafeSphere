@@ -13,13 +13,14 @@ class DisasterAdmin(admin.ModelAdmin):
 
 @admin.register(Alert)
 class AlertAdmin(admin.ModelAdmin):
-    list_display = ("title", "disaster", "severity", "status", "created_at")
+    list_display = ("title", "disaster", "affected_location", "severity", "status", "created_at")
     list_filter = ("status", "severity", "disaster__disaster_type")
-    search_fields = ("title", "message", "disaster__name")
+    search_fields = ("title", "message", "instructions", "affected_location", "disaster__name")
 
 
 @admin.register(SafetyGuide)
 class SafetyGuideAdmin(admin.ModelAdmin):
-    list_display = ("title", "disaster_type", "updated_at")
+    list_display = ("title", "slug", "disaster_type", "updated_at")
     list_filter = ("disaster_type",)
-    search_fields = ("title", "content")
+    search_fields = ("title", "slug", "content")
+    prepopulated_fields = {"slug": ("title",)}
