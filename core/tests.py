@@ -30,6 +30,20 @@ class HomePageTests(TestCase):
         self.assertTemplateUsed(response, "404.html")
 
 
+class ErrorHandlerTests(TestCase):
+    def test_500_handler_runs_no_database_queries(self):
+        from django.test import RequestFactory
+
+        from core.views import error_500
+
+        request = RequestFactory().get("/boom/")
+        with self.assertNumQueries(0):
+            response = error_500(request)
+        self.assertEqual(response.status_code, 500)
+        self.assertIn(b"Back to homepage", response.content)
+        self.assertIn(b'href="/"', response.content)
+
+
 class DashboardTests(TestCase):
     def test_anonymous_user_is_redirected_to_login(self):
         response = self.client.get(reverse("core:dashboard"))

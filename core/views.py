@@ -1,5 +1,7 @@
 from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse
 from django.shortcuts import render
+from django.template.loader import render_to_string
 
 from .dashboard import dashboard_context, site_counts
 
@@ -24,4 +26,5 @@ def error_403(request, exception):
 
 
 def error_500(request):
-    return render(request, "500.html", status=500)
+    """FR-14.3: standalone template, no request context processors, no DB queries."""
+    return HttpResponse(render_to_string("500.html"), status=500)

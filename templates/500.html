@@ -1,10 +1,27 @@
-{% extends "base.html" %}
-{% block title %}Server error | {{ site_name }}{% endblock %}
-{% block content %}
-<div class="row justify-content-center"><div class="col-md-7 text-center py-5">
-  <h1 class="display-1 fw-bold text-danger">500</h1>
-  <h2 class="h4">Something went wrong</h2>
-  <p class="text-muted">An unexpected error occurred. Please try again later.</p>
-  <a class="btn btn-primary" href="/" role="button">Back to homepage</a>
-</div></div>
-{% endblock %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Server error | SafeSphere</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center;
+           justify-content: center; background: #f8f9fa; color: #212529;
+           font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .card { max-width: 34rem; padding: 2.5rem; text-align: center;
+            background: #fff; border: 1px solid #dee2e6; border-radius: .5rem; }
+    h1 { font-size: 4rem; color: #dc3545; margin: 0; }
+    p { color: #6c757d; }
+    a { display: inline-block; margin-top: 1rem; padding: .6rem 1.2rem;
+        background: #0d6efd; color: #fff; text-decoration: none; border-radius: .25rem; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>500</h1>
+    <h2>Something went wrong</h2>
+    <p>An unexpected error occurred. Please try again later.</p>
+    <a href="/">Back to homepage</a>
+  </main>
+</body>
+</html>
