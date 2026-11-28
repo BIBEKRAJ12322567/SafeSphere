@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
@@ -709,3 +709,52 @@ class Phase6HelpTests(Phase6Base):
         )
         self.assertEqual(response.status_code, 200)
         self.assertFalse(HelpRequest.objects.exists())
+
+
+class Phase8PermissionAndValidationTests(Phase8ShouldBase):
+    def test_text_file_named_jpg_is_rejected_on_hazard_form(self):
+        fake = SimpleUploadedFile(
+            "notes.jpg", b"this is plain text, not a JPEG", content_type="image/jpeg"
+        )
+        self.client.force_login(self.citizen)
+        response = self.client.post(
+            reverse("reports:hazard_create"), self.hazard_payload(photo=fake)
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(HazardReport.objects.filter(title="Fallen power line").exists())
+
+    def test_text_file_named_jpg_is_rejected_on_damage_form(self):
+        fake = SimpleUploadedFile(
+            "notes.jpg", b"this is plain text, not a JPEG", content_type="image/jpeg"
+        )
+        self.client.force_login(self.citizen)
+        response = self.client.post(
+            reverse("reports:damage_create"), self.damage_payload(photo=fake)
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(DamageReport.objects.filter(description="Roof collapsed").exists())
+
+    def test_citizen_group_has_no_view_permissions_for_should_reports(self):
+        citizen_group = Group.objects.get(name="Citizen")
+        codenames = set(citizen_group.permissions.values_list("codename", flat=True))
+        self.assertNotIn("view_hazardreport", codenames)
+        self.assertNotIn("view_damagereport", codenames)
+        self.assertFalse(self.citizen.has_perm("reports.view_hazardreport"))
+        self.assertFalse(self.citizen.has_perm("reports.view_damagereport"))
+
+    def test_change_hazard_only_user_gets_403_on_damage_status(self):
+        user = User.objects.create_user(username="hazardeditor", password="SafePass123!")
+        permission = Permission.objects.get(
+            content_type__app_label="reports", codename="change_hazardreport"
+        )
+        user.user_permissions.add(permission)
+        damage = self.make_damage()
+        self.client.force_login(user)
+        self.assertTrue(user.has_perm("reports.change_hazardreport"))
+        self.assertFalse(user.has_perm("reports.change_damagereport"))
+        url = reverse("reports:damage_status", args=[damage.pk])
+        self.assertEqual(
+            self.client.post(url, {"status": DamageReportStatus.VERIFIED}).status_code, 403
+        )
+        damage.refresh_from_db()
+        self.assertEqual(damage.status, DamageReportStatus.SUBMITTED)
