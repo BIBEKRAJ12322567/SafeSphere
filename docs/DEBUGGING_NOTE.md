@@ -32,15 +32,11 @@ This note records bugs that **actually occurred** in this project and how they w
 
 **Verification:** the filter test sets `created_at` to a known old timestamp using `timezone.now() - timedelta(days=2)` and checks the local date.
 
-## 4. The 500 handler ran database queries
+## 4. The 500 page was verified, not re-fixed here
 
-**Symptom:** the custom error page could query the database through context processors (notably the critical-alert banner).
+A query-free 500 page was already achieved in Phase 8 stage 1: `core.views.error_500` uses `render_to_string("500.html")` with no request context, and `templates/500.html` is standalone (inline CSS, link to `/`) instead of extending `base.html`. No new bug was found or fixed in Phase 9.
 
-**Cause:** `render(request, "500.html", ...)` runs every template context processor.
-
-**Fix:** `core.views.error_500` uses `render_to_string("500.html")` with no request context and returns a plain `HttpResponse`. `templates/500.html` is standalone (inline CSS, link to `/`) and does not extend `base.html`.
-
-**Verification:** `assertNumQueries(0)` around the handler, plus a `DEBUG=False` test that checks the page has no traceback.
+**Verification in Phase 9:** `assertNumQueries(0)` around the handler under `@override_settings(DEBUG=False)`, plus a test that both the 404 and 500 pages render with no traceback.
 
 ## 5. Manual walkthrough: custom 404 and 500 with `DEBUG=False`
 

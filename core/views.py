@@ -21,7 +21,8 @@ def _read_last_visit(request):
         return None
     if timezone.is_naive(parsed):
         parsed = timezone.make_aware(parsed)
-    return parsed
+    # Always hand the template a local (Asia/Kolkata) value before formatting.
+    return timezone.localtime(parsed)
 
 
 def home(request):
@@ -36,6 +37,7 @@ def home(request):
         timezone.now().isoformat(),
         max_age=LAST_VISIT_MAX_AGE,
         samesite="Lax",
+        httponly=True,
     )
     return response
 

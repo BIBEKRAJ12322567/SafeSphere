@@ -39,6 +39,7 @@ class LastVisitCookieTests(TestCase):
         self.assertEqual(
             self.client.cookies["last_visit"]["max-age"], 30 * 24 * 60 * 60
         )
+        self.assertTrue(self.client.cookies["last_visit"]["httponly"])
 
     def test_second_visit_shows_formatted_last_visit(self):
         self.client.get(reverse("core:home"))
@@ -49,6 +50,12 @@ class LastVisitCookieTests(TestCase):
         self.assertRegex(
             response.content.decode(), r"\d{2}-\d{2}-\d{4} \d{2}:\d{2} (AM|PM)"
         )
+
+    def test_last_visit_is_converted_to_local_timezone(self):
+        # 23:30 UTC on 1 Jan is 05:00 AM on 2 Jan in Asia/Kolkata (UTC+5:30).
+        self.client.cookies["last_visit"] = "2026-01-01T23:30:00+00:00"
+        response = self.client.get(reverse("core:home"))
+        self.assertContains(response, "Welcome back, last visit: 02-01-2026 05:00 AM")
 
     def test_invalid_cookie_does_not_break_home(self):
         self.client.cookies["last_visit"] = "not-a-date"
