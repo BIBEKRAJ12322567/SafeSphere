@@ -157,8 +157,8 @@ def preferred_location(request):
         request.session["preferred_district"] = district
         label = dict(PUNJAB_DISTRICTS)[district]
         messages.success(request, f"Preferred location set to {label}.")
-    else:
-        messages.error(request, "Choose a valid Punjab district.")
+    # Anything else is silently ignored; only a valid district or clear=1
+    # may change the session value.
 
     next_url = request.POST.get("next", "")
     if not url_has_allowed_host_and_scheme(

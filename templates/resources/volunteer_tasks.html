@@ -14,9 +14,9 @@
 <div class="list-group mb-4">
   {% for help_request in requests %}
   <div class="list-group-item">
-    <h2 class="h5 mb-1">{{ help_request.get_category_display }} help at {{ help_request.location }}</h2>
-    <p class="mb-1 small text-muted">{{ help_request.people_affected }} people · {{ help_request.created_at|date:"d-m-Y h:i A" }}</p>
-    <p class="mb-0">{{ help_request.description|truncatechars:160 }}</p>
+    <h2 class="h5 mb-1">{{ help_request.get_category_display }} help · {{ help_request.get_district_display|default:"District not set" }}</h2>
+    <p class="mb-1 small text-muted">{{ help_request.people_affected }} people · {{ help_request.created_at|date:"d-m-Y" }}</p>
+    <p class="mb-0">{{ help_request.status|status_badge }}</p>
   </div>
   {% endfor %}
 </div>

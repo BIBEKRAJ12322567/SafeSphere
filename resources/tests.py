@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from config.choices import (
@@ -245,6 +245,21 @@ class Phase7PublicResourceTests(Phase7Base):
         self.assertContains(alerts, "Alert L")
         self.assertNotContains(alerts, "Alert M")
 
+    def test_invalid_preferred_district_is_ignored(self):
+        url = reverse("disasters:preferred_location")
+        self.client.post(url, {"district": "ludhiana"})
+        response = self.client.post(
+            url, {"district": "not-a-district", "next": reverse("resources:resource_list")},
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.session["preferred_district"], "ludhiana")
+        self.assertNotContains(response, "valid Punjab district")
+
+        fresh = Client()
+        fresh.post(url, {"district": "nowhere"})
+        self.assertNotIn("preferred_district", fresh.session)
+
 
 class Phase7AdminResourceTests(Phase7Base):
     def test_admin_pages_require_permissions(self):
@@ -323,15 +338,18 @@ class Phase7VolunteerTests(Phase7Base):
         user = User.objects.create_user(username="requester", password="SafePass123!")
         HelpRequest.objects.create(
             requester=user, category=HelpCategory.FOOD, description="Open one",
-            location="Patiala", severity=Severity.HIGH, status=HelpRequestStatus.PENDING,
+            location="Patiala", district="patiala", severity=Severity.HIGH,
+            status=HelpRequestStatus.PENDING,
         )
         HelpRequest.objects.create(
             requester=user, category=HelpCategory.WATER, description="Closed one",
-            location="Moga", severity=Severity.LOW, status=HelpRequestStatus.FULFILLED,
+            location="Moga", district="moga", severity=Severity.LOW,
+            status=HelpRequestStatus.FULFILLED,
         )
         self.client.force_login(self.volunteer)
         page = self.client.get(reverse("resources:volunteer_task_list"))
-        self.assertContains(page, "Open one")
+        self.assertContains(page, "Food")
+        self.assertContains(page, "Patiala")
         self.assertNotContains(page, "Closed one")
         self.assertNotContains(page, "Assign")
 
@@ -339,3 +357,31 @@ class Phase7VolunteerTests(Phase7Base):
         refused = self.client.get(reverse("resources:volunteer_task_list"), follow=True)
         self.assertRedirects(refused, reverse("core:dashboard"))
         self.assertContains(refused, "Only volunteers")
+
+    def test_volunteer_page_hides_private_request_details(self):
+        requester = User.objects.create_user(username="secretrequester", password="SafePass123!")
+        HelpRequest.objects.create(
+            requester=requester,
+            category=HelpCategory.MEDICAL,
+            description="CONFIDENTIAL_SECRET_NOTE",
+            location="123 Secret Lane",
+            district="patiala",
+            people_affected=3,
+            contact_phone="+919876543210",
+            severity=Severity.CRITICAL,
+            status=HelpRequestStatus.PENDING,
+        )
+        self.client.force_login(self.volunteer)
+        page = self.client.get(reverse("resources:volunteer_task_list"))
+        self.assertEqual(page.status_code, 200)
+        for hidden in (
+            "secretrequester",
+            "123 Secret Lane",
+            "+919876543210",
+            "CONFIDENTIAL_SECRET_NOTE",
+        ):
+            self.assertNotContains(page, hidden)
+        # Only the permitted fields are shown.
+        self.assertContains(page, "Medical")
+        self.assertContains(page, "Patiala")
+        self.assertContains(page, "3 people")
