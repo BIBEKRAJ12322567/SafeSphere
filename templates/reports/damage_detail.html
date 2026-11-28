@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load status_badges %}
+
+{% block title %}Damage #{{ damage.pk }} | {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start mb-4 gap-2">
+  <div>
+    <h1 class="h3 mb-1">{{ damage.get_category_display }} damage at {{ damage.location }}</h1>
+    <p class="text-muted mb-0">Reference #{{ damage.pk }} · {{ damage.created_at|date:"d-m-Y h:i A" }} · by {{ damage.reporter.username }}</p>
+  </div>
+  <a class="btn btn-link" href="{% url 'reports:damage_list' %}">← Damage reports</a>
+</div>
+
+<div class="card"><div class="card-body">
+  <p>{{ damage.severity|status_badge }} {{ damage.status|status_badge }}</p>
+  <p><strong>Category:</strong> {{ damage.get_category_display }}</p>
+  <p><strong>District:</strong> {{ damage.get_district_display }} · <strong>Location:</strong> {{ damage.location }}</p>
+  {% if damage.disaster %}<p><strong>Disaster:</strong> {{ damage.disaster.name }}</p>{% endif %}
+  <hr>
+  <p>{{ damage.description|linebreaks }}</p>
+  {% if damage.photo %}<p><img src="{{ damage.photo.url }}" alt="Photo for damage {{ damage.pk }}" class="img-fluid rounded" style="max-height:320px"></p>{% endif %}
+</div></div>
+
+{% if is_admin and next_status %}
+<div class="card mt-4"><div class="card-body">
+  <h2 class="h5">Admin status control</h2>
+  <form method="post" action="{% url 'reports:damage_status' pk=damage.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="status" value="{{ next_status }}">
+    <button type="submit" class="btn btn-primary">Mark as {{ next_status|status_badge }}</button>
+  </form>
+</div></div>
+{% endif %}
+{% endblock %}

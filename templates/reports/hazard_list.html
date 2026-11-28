@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load status_badges %}
+
+{% block title %}{% if is_admin %}All hazard reports{% else %}My hazard reports{% endif %} | {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <h1 class="h3 mb-0">{% if is_admin %}All hazard reports{% else %}My hazard reports{% endif %}</h1>
+  <a class="btn btn-primary" href="{% url 'reports:hazard_create' %}">Report a hazard</a>
+</div>
+
+<form class="row g-2 mb-4" method="get">
+  <div class="col-md-4">
+    <label class="form-label" for="status">Status</label>
+    <select class="form-select" id="status" name="status">
+      <option value="">All statuses</option>
+      {% for value, label in status_choices %}<option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-4 d-flex align-items-end"><button type="submit" class="btn btn-outline-primary">Apply</button></div>
+</form>
+
+{% if hazards %}
+<div class="list-group mb-4">
+  {% for hazard in hazards %}
+  <div class="list-group-item">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h2 class="h5 mb-1"><a href="{% url 'reports:hazard_detail' pk=hazard.pk %}">{{ hazard.title }}</a></h2>
+      <div>{{ hazard.severity|status_badge }} {{ hazard.status|status_badge }}</div>
+    </div>
+    <p class="mb-1 small text-muted">{{ hazard.get_category_display }} · {{ hazard.get_district_display }} · {{ hazard.location }}{% if is_admin %} · by {{ hazard.reporter.username }}{% endif %}</p>
+    <p class="mb-0">{{ hazard.description|truncatechars:160 }}</p>
+  </div>
+  {% endfor %}
+</div>
+<nav aria-label="Hazard pages">
+  <ul class="pagination">
+    {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?status={{ status_filter }}&page={{ page_obj.previous_page_number }}">Previous</a></li>{% endif %}
+    <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+    {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?status={{ status_filter }}&page={{ page_obj.next_page_number }}">Next</a></li>{% endif %}
+  </ul>
+</nav>
+{% else %}
+<p class="text-muted">No hazard reports found.</p>
+{% endif %}
+{% endblock %}

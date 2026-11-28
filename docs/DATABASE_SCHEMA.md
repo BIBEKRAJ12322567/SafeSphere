@@ -21,6 +21,8 @@ Frozen schema for SafeSphere. Model, field and URL names here are **not** to be 
 | `Availability` | `any`, `weekdays`, `weekends`, `evenings` — volunteer availability, **not** the Resource status |
 | `ResourceAvailability` | `available`, `limited`, `full`, `closed` — Resource status (team addition) |
 | `CheckInStatus` | `safe`, `need_help` — check-in status (team addition for FR-10.3) |
+| `HazardCategory` | `power_line`, `blocked_road`, `gas_leak`, `water_leak`, `structure`, `other` — hazard kind (team addition) |
+| `DamageCategory` | `building`, `road`, `crops`, `livestock`, `water_supply`, `other` — damage kind (team addition) |
 | `PUNJAB_DISTRICTS` | Amritsar, Barnala, Bathinda, Faridkot, Fatehgarh Sahib, Fazilka, Ferozepur, Gurdaspur, Hoshiarpur, Jalandhar, Kapurthala, Ludhiana, Malerkotla, Mansa, Moga, Mohali, Pathankot, Patiala, Rupnagar, Sangrur, Shahid Bhagat Singh Nagar, Sri Muktsar Sahib, Tarn Taran |
 
 All models include `created_at = DateTimeField(auto_now_add=True)` and `updated_at = DateTimeField(auto_now=True)` unless stated otherwise.
@@ -107,10 +109,10 @@ Constraint: one-to-one with `User` implies unique. A `post_save` signal on `User
 `requester` FK(User, CASCADE, related_name="help_requests") · `category` HelpCategory · `description` TextField · `location` CharField(255) · `district` PUNJAB_DISTRICTS(blank=True) · `people_affected` PositiveIntegerField(default=1) · `severity` Severity · `contact_phone` CharField(15, blank=True, validate_phone_number) **(team addition)** · `status` HelpRequestStatus(default=pending)
 
 ### HazardReport (Should)
-`reporter` FK(User, CASCADE, related_name="hazard_reports") · `title` CharField(150) · `description` TextField · `location` CharField(255) · `severity` Severity · `status` HazardReportStatus(default=reported) · `photo` ImageField(upload_to="reports/hazard/", validators=[validate_report_image], blank=True)
+`reporter` FK(User, CASCADE, related_name="hazard_reports") · `title` CharField(150) · `category` HazardCategory **(team addition)** · `description` TextField · `severity` Severity · `district` PUNJAB_DISTRICTS · `location` CharField(255) · `status` HazardReportStatus(default=reported) · `photo` ImageField(upload_to="reports/hazard/", validators=[validate_report_image], blank=True)
 
 ### DamageReport (Should)
-`reporter` FK(User, CASCADE, related_name="damage_reports") · `description` TextField · `location` CharField(255) · `severity` Severity · `disaster` FK(Disaster, SET_NULL, null=True, blank=True) · `status` DamageReportStatus(default=submitted) · `photo` ImageField(upload_to="reports/damage/", validators=[validate_report_image], blank=True)
+`reporter` FK(User, CASCADE, related_name="damage_reports") · `category` DamageCategory **(team addition)** · `description` TextField · `severity` Severity · `district` PUNJAB_DISTRICTS · `location` CharField(255) · `disaster` FK(Disaster, SET_NULL, null=True, blank=True) · `status` DamageReportStatus(default=submitted) · `photo` ImageField(upload_to="reports/damage/", validators=[validate_report_image], blank=True)
 
 ## resources (Must: 2, Should: 1)
 

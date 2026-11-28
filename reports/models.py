@@ -2,8 +2,12 @@ from django.conf import settings
 from django.db import models
 
 from config.choices import (
+    DamageCategory,
+    DamageReportStatus,
     DisasterType,
     EmergencyReportStatus,
+    HazardCategory,
+    HazardReportStatus,
     HelpCategory,
     HelpRequestStatus,
     PUNJAB_DISTRICTS,
@@ -94,3 +98,71 @@ class HelpRequest(models.Model):
 
     def __str__(self):
         return f"{self.get_category_display()} help at {self.location}"
+
+
+class HazardReport(models.Model):
+    """A dangerous condition reported by a signed-in user (Should-tier)."""
+
+    reporter = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="hazard_reports"
+    )
+    title = models.CharField(max_length=150)
+    category = models.CharField(max_length=20, choices=HazardCategory.choices)
+    description = models.TextField()
+    severity = models.CharField(max_length=10, choices=Severity.choices)
+    district = models.CharField(max_length=60, choices=PUNJAB_DISTRICTS)
+    location = models.CharField(max_length=255)
+    photo = models.ImageField(
+        upload_to="reports/hazard/", validators=[validate_report_image], blank=True
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=HazardReportStatus.choices,
+        default=HazardReportStatus.REPORTED,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["status", "-created_at"], name="hazard_status_created_idx")]
+
+    def __str__(self):
+        return self.title
+
+
+class DamageReport(models.Model):
+    """Damage caused by a disaster, reported by a signed-in user (Should-tier)."""
+
+    reporter = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="damage_reports"
+    )
+    category = models.CharField(max_length=20, choices=DamageCategory.choices)
+    description = models.TextField()
+    severity = models.CharField(max_length=10, choices=Severity.choices)
+    district = models.CharField(max_length=60, choices=PUNJAB_DISTRICTS)
+    location = models.CharField(max_length=255)
+    disaster = models.ForeignKey(
+        "disasters.Disaster",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="damage_reports",
+    )
+    photo = models.ImageField(
+        upload_to="reports/damage/", validators=[validate_report_image], blank=True
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=DamageReportStatus.choices,
+        default=DamageReportStatus.SUBMITTED,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["status", "-created_at"], name="damage_status_created_idx")]
+
+    def __str__(self):
+        return f"{self.get_category_display()} damage at {self.location}"

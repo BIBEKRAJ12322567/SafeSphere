@@ -19,4 +19,13 @@ urlpatterns = [
     path("help/new/", views.help_create, name="help_create"),
     path("help/<int:pk>/", views.help_detail, name="help_detail"),
     path("help/<int:pk>/status/", views.help_status, name="help_status"),
+    # Hazard and damage reports (Should-tier)
+    path("hazards/", views.hazard_list, name="hazard_list"),
+    path("hazards/new/", views.hazard_create, name="hazard_create"),
+    path("hazards/<int:pk>/", views.hazard_detail, name="hazard_detail"),
+    path("hazards/<int:pk>/status/", views.hazard_status, name="hazard_status"),
+    path("damage/", views.damage_list, name="damage_list"),
+    path("damage/new/", views.damage_create, name="damage_create"),
+    path("damage/<int:pk>/", views.damage_detail, name="damage_detail"),
+    path("damage/<int:pk>/status/", views.damage_status, name="damage_status"),
 ]
