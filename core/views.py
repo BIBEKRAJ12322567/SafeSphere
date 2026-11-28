@@ -2,13 +2,42 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.template.loader import render_to_string
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from .dashboard import dashboard_context, site_counts
 
+LAST_VISIT_COOKIE = "last_visit"
+LAST_VISIT_MAX_AGE = 30 * 24 * 60 * 60  # 30 days (SRS FR-13.3)
+
+
+def _read_last_visit(request):
+    """Return a timezone-aware datetime from the cookie, or None if absent/invalid."""
+    raw = request.COOKIES.get(LAST_VISIT_COOKIE)
+    if not raw:
+        return None
+    parsed = parse_datetime(raw)
+    if parsed is None:
+        return None
+    if timezone.is_naive(parsed):
+        parsed = timezone.make_aware(parsed)
+    return parsed
+
 
 def home(request):
-    """Public landing page with site-wide ORM counts only (no personal data)."""
-    return render(request, "home.html", {"counts": site_counts()})
+    """Public landing page: site-wide counts plus a last-visit cookie message."""
+    response = render(
+        request,
+        "home.html",
+        {"counts": site_counts(), "last_visit": _read_last_visit(request)},
+    )
+    response.set_cookie(
+        LAST_VISIT_COOKIE,
+        timezone.now().isoformat(),
+        max_age=LAST_VISIT_MAX_AGE,
+        samesite="Lax",
+    )
+    return response
 
 
 @login_required
