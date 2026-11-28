@@ -31,7 +31,7 @@ Admin-only views below are protected with `@login_required` plus `@permission_re
 | `/alerts/<int:pk>/edit/` | `disasters:alert_update` | edit alert | A | GET form / POST save, PRG + message |
 | `/alerts/<int:pk>/delete/` | `disasters:alert_delete` | delete alert | A | GET confirmation / POST delete, PRG + message |
 | `/alerts/dismiss/` | `disasters:alert_dismiss` | dismiss banner | P | POST `alert_id` (repeatable) + safe `next`; stores ids in session |
-| `/alerts/preferred-location/` | `disasters:preferred_location` | save district | P | POST; **Phase 8** (not yet implemented) |
+| `/alerts/preferred-location/` | `disasters:preferred_location` | save/clear district | P | POST `district` or `clear=1`; session default filter for alert **and** resource lists |
 | `/guides/` | `disasters:guide_list` | guide list | P | GET `?q=` search, `?type=` filter; paginated 10 |
 | `/guides/<slug:slug>/` | `disasters:guide_detail` | guide detail | P | GET by unique slug; 404 for unknown slug (replaces earlier `<int:pk>` draft) |
 | `/check-in/` | `disasters:check_in` | check-in | L | GET/POST; **Phase 8** (only when an active disaster exists) |
@@ -43,11 +43,12 @@ Admin-only views below are protected with `@login_required` plus `@permission_re
 
 | Path | Name | View | Access | Method / notes |
 | --- | --- | --- | --- | --- |
+| `/reports/` | `reports:report_list` | my reports / all reports | L/A | GET `?status=`; own only for citizens, all SOS-first for Admin; paginated 10 |
+| `/reports/mine/` | `reports:report_mine` | alias of report list | L | kept from earlier map |
+| `/reports/all/` | `reports:report_list_all` | alias of report list | A | kept from earlier map |
 | `/reports/new/` | `reports:report_create` | create report | L | GET/POST; optional photo |
-| `/reports/sos/` | `reports:sos_create` | one-click SOS | L | POST; `is_sos=True`, critical |
-| `/reports/mine/` | `reports:report_mine` | my reports | L | GET; own reports only |
-| `/reports/all/` | `reports:report_list` | all reports | A | GET; SOS first |
-| `/reports/<int:pk>/` | `reports:report_detail` | report detail | L/A | GET; owner or admin |
+| `/reports/sos/` | `reports:sos_create` | short SOS form | L | GET form + POST save; `is_sos=True`, critical |
+| `/reports/<int:pk>/` | `reports:report_detail` | report detail | L/A | GET; owner or admin, others 404 |
 | `/reports/<int:pk>/status/` | `reports:report_status` | change status | A | POST; forward transitions only |
 | `/help/` | `reports:help_list` | help list | L/V/A | GET; own for citizens, open for volunteers/admins |
 | `/help/new/` | `reports:help_create` | create help request | L | GET/POST |
@@ -65,10 +66,13 @@ Admin-only views below are protected with `@login_required` plus `@permission_re
 
 | Path | Name | View | Access | Method / notes |
 | --- | --- | --- | --- | --- |
-| `/resources/` | `resources:resource_list` | directory | P | GET `?type=` and `?q=`; paginated 20 |
-| `/resources/<int:pk>/` | `resources:resource_detail` | resource detail | P | GET; contact details only to logged-in users |
-| `/volunteers/register/` | `resources:volunteer_register` | become a volunteer | V | GET/POST; creates `VolunteerProfile` |
-| `/volunteers/tasks/` | `resources:task_list` | my tasks | V/A | GET |
+| `/resources/` | `resources:resource_list` | directory | P | GET `?q=`, `?type=`, `?district=`; session preferred district is the default; paginated 10 |
+| `/resources/<int:pk>/` | `resources:resource_detail` | resource detail | P | GET |
+| `/resources/new/` | `resources:resource_create` | create resource | A | GET form / POST save, PRG + message |
+| `/resources/<int:pk>/edit/` | `resources:resource_update` | edit resource | A | GET form / POST save, PRG + message |
+| `/resources/<int:pk>/delete/` | `resources:resource_delete` | delete resource | A | GET confirmation / POST delete |
+| `/volunteers/register/` | `resources:volunteer_register` | volunteer profile | V | GET/POST; creates or updates one `VolunteerProfile`; citizens refused |
+| `/volunteers/tasks/` | `resources:volunteer_task_list` | open help requests | V/A | GET; read-only list, no assignment yet |
 | `/volunteers/tasks/<int:pk>/accept/` | `resources:task_accept` | accept task | V | POST; assigned → accepted |
 | `/volunteers/tasks/<int:pk>/complete/` | `resources:task_complete` | complete task | V | POST; accepted → completed |
 | `/volunteers/tasks/assign/` | `resources:task_assign` | assign volunteer | A | GET/POST; creates `VolunteerTask` |

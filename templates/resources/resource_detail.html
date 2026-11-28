@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load status_badges %}
+
+{% block title %}{{ resource.name }} | {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start mb-4 gap-2">
+  <div>
+    <h1 class="h3 mb-1">{{ resource.name }}</h1>
+    <p class="text-muted mb-0">{{ resource.get_resource_type_display }} · {{ resource.get_district_display }}</p>
+  </div>
+  {% if perms.resources.change_resource or perms.resources.delete_resource %}
+  <div class="d-flex gap-2">
+    {% if perms.resources.change_resource %}<a class="btn btn-outline-primary" href="{% url 'resources:resource_update' pk=resource.pk %}">Edit</a>{% endif %}
+    {% if perms.resources.delete_resource %}<a class="btn btn-outline-danger" href="{% url 'resources:resource_delete' pk=resource.pk %}">Delete</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="card"><div class="card-body">
+  <p>{{ resource.availability_status|status_badge }}{% if resource.capacity != None %} <span class="badge bg-light text-dark border">Capacity: {{ resource.capacity }}</span>{% endif %}</p>
+  <p><strong>Address:</strong> {{ resource.address }}</p>
+  <p><strong>Contact:</strong> {{ resource.contact_number }}</p>
+  <p><strong>Notes:</strong> {{ resource.availability_notes|default:"—" }}</p>
+  {% if resource.latitude and resource.longitude %}<p class="small text-muted">Coordinates: {{ resource.latitude }}, {{ resource.longitude }}</p>{% endif %}
+</div></div>
+<a class="btn btn-link mt-3" href="{% url 'resources:resource_list' %}">← All resources</a>
+{% endblock %}

@@ -113,11 +113,11 @@ Constraint: one-to-one with `User` implies unique. A `post_save` signal on `User
 ## resources (Must: 2, Should: 1)
 
 ### Resource (Must)
-`name` CharField(150) · `resource_type` ResourceType · `district` PUNJAB_DISTRICTS · `address` CharField(255) · `contact_number` CharField(15) · `availability_notes` TextField(blank=True) · `availability_status` ResourceAvailability(default=available) **(team addition; separate from `availability_notes`)** · `capacity` PositiveIntegerField(null=True, blank=True) **(team addition)** · `latitude` DecimalField(max_digits=9, decimal_places=6, null=True, blank=True) · `longitude` DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+`name` CharField(150) · `resource_type` ResourceType · `district` PUNJAB_DISTRICTS · `address` CharField(255) · `contact_number` CharField(15, validate_phone_number) **(validator added in `resources.0003`)** · `availability_notes` TextField(blank=True) · `availability_status` ResourceAvailability(default=available) **(team addition; separate from `availability_notes`)** · `capacity` PositiveIntegerField(null=True, blank=True) **(team addition)** · `latitude` DecimalField(max_digits=9, decimal_places=6, null=True, blank=True) · `longitude` DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
 *Coordinates are nullable from the first migration so the conditional map needs no new migration.*
 
 ### VolunteerProfile (Must)
-`user` OneToOneField(User, CASCADE, related_name="volunteer_profile") · `skills` TextField · `availability` Availability(default=any) · `preferred_district` PUNJAB_DISTRICTS(blank=True) · `phone` CharField(15, blank=True) · `bio` TextField(blank=True)
+`user` OneToOneField(User, CASCADE, related_name="volunteer_profile") · `skills` TextField · `availability` Availability(default=any) · `preferred_district` PUNJAB_DISTRICTS(blank=True) · `phone` CharField(15, blank=True, validate_phone_number) **(validator added in `resources.0003`)** · `bio` TextField(blank=True)
 **Constraint:** one-to-one with `User`.
 
 ### VolunteerTask (Should)
