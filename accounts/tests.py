@@ -1,5 +1,5 @@
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
@@ -128,6 +128,38 @@ class SetupGroupsCommandTests(TestCase):
             ).exists()
         )
         self.assertGreater(Group.objects.get(name="Admin").permissions.count(), 0)
+
+    def test_citizen_and_volunteer_have_no_admin_content_permissions(self):
+        call_command("setup_groups", verbosity=0)
+        forbidden = {
+            ("disasters", "emergencycontact"),
+            ("disasters", "disaster"),
+            ("disasters", "alert"),
+            ("disasters", "safetyguide"),
+            ("disasters", "recoveryupdate"),
+            ("resources", "resource"),
+            ("resources", "volunteertask"),
+        }
+        for group_name in ("Citizen", "Volunteer"):
+            group = Group.objects.get(name=group_name)
+            for permission in group.permissions.all():
+                model = permission.codename.split("_", 1)[-1]
+                self.assertNotIn(
+                    (permission.content_type.app_label, model),
+                    forbidden,
+                    f"{group_name} must not hold {permission.content_type.app_label}.{permission.codename}",
+                )
+
+    def test_setup_groups_removes_stale_permissions(self):
+        call_command("setup_groups", verbosity=0)
+        group = Group.objects.get(name="Citizen")
+        stale = Permission.objects.get(
+            content_type__app_label="disasters", codename="delete_disaster"
+        )
+        group.permissions.add(stale)
+        self.assertTrue(group.permissions.filter(pk=stale.pk).exists())
+        call_command("setup_groups", verbosity=0)
+        self.assertFalse(group.permissions.filter(pk=stale.pk).exists())
 
 
 class AuthViewsTests(TestCase):
