@@ -1,0 +1,61 @@
+from django import forms
+
+from .models import EmergencyReport, HelpRequest
+
+
+class EmergencyReportForm(forms.ModelForm):
+    """Full report form. reporter, is_sos and status are set in the view."""
+
+    class Meta:
+        model = EmergencyReport
+        fields = (
+            "title",
+            "district",
+            "location",
+            "description",
+            "severity",
+            "contact_phone",
+            "photo",
+            "disaster",
+        )
+        widgets = {"photo": forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png"})}
+
+
+class SOSForm(forms.Form):
+    """Short one-click-style form: location plus an optional note."""
+
+    district = forms.ChoiceField(required=False)
+    location = forms.CharField(max_length=255)
+    description = forms.CharField(
+        label="Note (optional)", widget=forms.Textarea(attrs={"rows": 3}), required=False
+    )
+    contact_phone = forms.CharField(max_length=15, required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from config.choices import PUNJAB_DISTRICTS
+
+        self.fields["district"].choices = [("", "Select district")] + list(PUNJAB_DISTRICTS)
+
+    def clean_contact_phone(self):
+        from core.validators import validate_phone_number
+
+        phone = self.cleaned_data["contact_phone"]
+        validate_phone_number(phone)
+        return phone
+
+
+class HelpRequestForm(forms.ModelForm):
+    """Help request form. requester and status are set in the view."""
+
+    class Meta:
+        model = HelpRequest
+        fields = (
+            "category",
+            "description",
+            "location",
+            "district",
+            "people_affected",
+            "severity",
+            "contact_phone",
+        )

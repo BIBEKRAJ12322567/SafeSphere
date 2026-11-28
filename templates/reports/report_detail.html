@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load status_badges %}
+
+{% block title %}Report #{{ report.pk }} | {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start mb-4 gap-2">
+  <div>
+    <h1 class="h3 mb-1">
+      {% if report.is_sos %}<span class="badge bg-danger">SOS</span>{% endif %}
+      {{ report.title }}
+    </h1>
+    <p class="text-muted mb-0">Reference #{{ report.pk }} · reported by {{ report.reporter.username }} · {{ report.created_at|date:"d-m-Y h:i A" }}</p>
+  </div>
+  <a class="btn btn-link" href="{% url 'reports:report_list' %}">← Reports</a>
+</div>
+
+<div class="card {% if report.is_sos %}border-danger{% endif %}">
+  <div class="card-body">
+    <p>{{ report.severity|status_badge }} {{ report.status|status_badge }}</p>
+    <p><strong>Location:</strong> {{ report.location }}{% if report.district %} · {{ report.get_district_display }}{% endif %}</p>
+    <p><strong>Contact:</strong> {{ report.contact_phone|default:"—" }}</p>
+    {% if report.disaster %}<p><strong>Disaster:</strong> {{ report.disaster.name }}</p>{% endif %}
+    <hr>
+    <p>{{ report.description|linebreaks }}</p>
+    {% if report.photo %}<p><img src="{{ report.photo.url }}" alt="Photo for report {{ report.pk }}" class="img-fluid rounded" style="max-height:320px"></p>{% endif %}
+  </div>
+</div>
+
+{% if is_admin and next_status %}
+<div class="card mt-4"><div class="card-body">
+  <h2 class="h5">Admin status control</h2>
+  <form method="post" action="{% url 'reports:report_status' pk=report.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="status" value="{{ next_status }}">
+    <button type="submit" class="btn btn-primary">Mark as {{ next_status|status_badge }}</button>
+  </form>
+</div></div>
+{% endif %}
+{% endblock %}
