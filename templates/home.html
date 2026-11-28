@@ -8,6 +8,11 @@
     <h1 class="display-5 fw-bold">{{ site_name }}</h1>
     <p class="col-md-8 fs-4">{{ site_tagline }}</p>
     <p class="lead">Prepare for disasters, respond quickly, and recover together.</p>
+    {% if last_visit %}
+    <p class="alert alert-info d-inline-block py-1 px-2 mb-2" role="status">
+      Welcome back, last visit: {{ last_visit|date:"d-m-Y h:i A" }}
+    </p>
+    {% endif %}
     <a class="btn btn-primary btn-lg" href="{% url 'disasters:alert_list' %}">View active alerts</a>
     <a class="btn btn-outline-primary btn-lg" href="{% url 'disasters:guide_list' %}">Safety guides</a>
   </div>

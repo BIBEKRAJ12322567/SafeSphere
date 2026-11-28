@@ -1,7 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.management import call_command
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from config.choices import (
@@ -30,7 +30,42 @@ class HomePageTests(TestCase):
         self.assertTemplateUsed(response, "404.html")
 
 
+class LastVisitCookieTests(TestCase):
+    def test_first_visit_sets_cookie_with_no_welcome_message(self):
+        response = self.client.get(reverse("core:home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Welcome back")
+        self.assertIn("last_visit", self.client.cookies)
+        self.assertEqual(
+            self.client.cookies["last_visit"]["max-age"], 30 * 24 * 60 * 60
+        )
+        self.assertTrue(self.client.cookies["last_visit"]["httponly"])
+
+    def test_second_visit_shows_formatted_last_visit(self):
+        self.client.get(reverse("core:home"))
+        response = self.client.get(reverse("core:home"))
+        self.assertContains(response, "Welcome back, last visit:")
+        import re
+
+        self.assertRegex(
+            response.content.decode(), r"\d{2}-\d{2}-\d{4} \d{2}:\d{2} (AM|PM)"
+        )
+
+    def test_last_visit_is_converted_to_local_timezone(self):
+        # 23:30 UTC on 1 Jan is 05:00 AM on 2 Jan in Asia/Kolkata (UTC+5:30).
+        self.client.cookies["last_visit"] = "2026-01-01T23:30:00+00:00"
+        response = self.client.get(reverse("core:home"))
+        self.assertContains(response, "Welcome back, last visit: 02-01-2026 05:00 AM")
+
+    def test_invalid_cookie_does_not_break_home(self):
+        self.client.cookies["last_visit"] = "not-a-date"
+        response = self.client.get(reverse("core:home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Welcome back")
+
+
 class ErrorHandlerTests(TestCase):
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=["testserver", "localhost", "127.0.0.1"])
     def test_500_handler_runs_no_database_queries(self):
         from django.test import RequestFactory
 
@@ -42,6 +77,22 @@ class ErrorHandlerTests(TestCase):
         self.assertEqual(response.status_code, 500)
         self.assertIn(b"Back to homepage", response.content)
         self.assertIn(b'href="/"', response.content)
+
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=["testserver", "localhost", "127.0.0.1"])
+    def test_404_and_500_pages_work_with_debug_false(self):
+        from django.test import RequestFactory
+
+        from core.views import error_500
+
+        missing = self.client.get("/definitely-not-a-page/")
+        self.assertEqual(missing.status_code, 404)
+        self.assertTemplateUsed(missing, "404.html")
+        self.assertContains(missing, "Page not found", status_code=404)
+
+        response = error_500(RequestFactory().get("/boom/"))
+        self.assertEqual(response.status_code, 500)
+        self.assertContains(response, "Something went wrong", status_code=500)
+        self.assertNotContains(response, "Traceback", status_code=500)
 
 
 class DashboardTests(TestCase):
