@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Delete resource | {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-7">
+  <h1 class="h3 mb-3">Delete resource</h1>
+  <div class="alert alert-warning">Delete <strong>{{ resource.name }}</strong>? This cannot be undone.</div>
+  <form method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger">Yes, delete</button>
+    <a class="btn btn-link" href="{% url 'resources:resource_detail' pk=resource.pk %}">Cancel</a>
+  </form>
+</div></div>
+{% endblock %}

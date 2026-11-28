@@ -13,6 +13,7 @@ urlpatterns = [
     path("guides/", views.guide_list, name="guide_list"),
     path("guides/<slug:slug>/", views.guide_detail, name="guide_detail"),
     path("alerts/dismiss/", views.alert_dismiss, name="alert_dismiss"),
+    path("alerts/preferred-location/", views.preferred_location, name="preferred_location"),
     # Admin-only CRUD
     path("disasters/new/", views.disaster_create, name="disaster_create"),
     path("disasters/<int:pk>/edit/", views.disaster_update, name="disaster_update"),

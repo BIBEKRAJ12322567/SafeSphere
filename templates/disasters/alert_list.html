@@ -30,10 +30,22 @@
       {% endfor %}
     </select>
   </div>
-  <div class="col-md-4 d-flex align-items-end">
+  <div class="col-md-3">
+    <label class="form-label" for="district">District</label>
+    <select class="form-select" id="district" name="district">
+      <option value="">All districts</option>
+      {% for value, label in district_choices %}<option value="{{ value }}" {% if district_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3 d-flex align-items-end">
     <button type="submit" class="btn btn-outline-primary me-2">Apply</button>
     <a class="btn btn-link" href="{% url 'disasters:alert_list' %}">Reset</a>
   </div>
+</form>
+<form method="post" action="{% url 'disasters:preferred_location' %}" class="mb-4">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <button type="submit" name="clear" value="1" class="btn btn-sm btn-outline-secondary">Clear preferred district</button>
 </form>
 
 {% if alerts %}
@@ -52,9 +64,9 @@
 
 <nav aria-label="Alert pages">
   <ul class="pagination">
-    {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?status={{ status_filter }}&disaster_type={{ type_filter }}&page={{ page_obj.previous_page_number }}">Previous</a></li>{% endif %}
+    {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?status={{ status_filter }}&disaster_type={{ type_filter }}&district={{ district_filter }}&page={{ page_obj.previous_page_number }}">Previous</a></li>{% endif %}
     <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
-    {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?status={{ status_filter }}&disaster_type={{ type_filter }}&page={{ page_obj.next_page_number }}">Next</a></li>{% endif %}
+    {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?status={{ status_filter }}&disaster_type={{ type_filter }}&district={{ district_filter }}&page={{ page_obj.next_page_number }}">Next</a></li>{% endif %}
   </ul>
 </nav>
 {% else %}

@@ -2,6 +2,7 @@ from django.conf import settings
 from django.db import models
 
 from config.choices import Availability, PUNJAB_DISTRICTS, ResourceAvailability, ResourceType
+from core.validators import validate_phone_number
 
 
 class Resource(models.Model):
@@ -11,7 +12,7 @@ class Resource(models.Model):
     resource_type = models.CharField(max_length=20, choices=ResourceType.choices)
     district = models.CharField(max_length=60, choices=PUNJAB_DISTRICTS)
     address = models.CharField(max_length=255)
-    contact_number = models.CharField(max_length=15)
+    contact_number = models.CharField(max_length=15, validators=[validate_phone_number])
     availability_notes = models.TextField(blank=True)
     availability_status = models.CharField(
         max_length=20,
@@ -46,7 +47,7 @@ class VolunteerProfile(models.Model):
     skills = models.TextField()
     availability = models.CharField(max_length=20, choices=Availability.choices, default=Availability.ANY)
     preferred_district = models.CharField(max_length=60, choices=PUNJAB_DISTRICTS, blank=True)
-    phone = models.CharField(max_length=15, blank=True)
+    phone = models.CharField(max_length=15, blank=True, validators=[validate_phone_number])
     bio = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -19,8 +19,8 @@ Requirement IDs match the current `docs/SafeSphere_SRS.docx` (the older PDF is s
 | F11 | One-click SOS: `is_sos=True`, severity critical, SOS-first ordering | reports | L | 6 | FR-5.2, FR-5.7 |
 | F12 | My reports / admin list with workflow `pending → under_review → responding → resolved` | reports | L/A | 6 | FR-5.3, FR-5.5, FR-5.6 |
 | F13 | Help request create, own list, admin filtered/sorted list | reports | L/A | 6 | FR-6.1, FR-6.2, FR-6.5 |
-| F14 | Resource directory with type filter, keyword search and card fields | resources | P/L | 7 | FR-7.1, FR-7.2, FR-7.4, NFR-S4 |
-| F15 | Volunteer registration form creating at most one `VolunteerProfile` | resources | V | 7 | FR-8.1 |
+| F14 | Resource directory: cards with text/type/district GET filters, session preferred district, 10/page; Admin CRUD with confirmation delete | resources | P/A | 7 | FR-7.1, FR-7.2, FR-7.4, FR-7.5, FR-7.3 |
+| F15 | Volunteer registration form creating or updating the user's single `VolunteerProfile`; read-only open-request page | resources | V | 7 | FR-8.1, FR-8.2 |
 | F16 | Dashboard: active alerts, all reports, volunteers, open help requests — ORM only | core | L | 8 | FR-2.1, FR-2.5 |
 | F17 | Customised admin: all models registered with `list_display`, `list_filter`, `search_fields` | all | A | 4–8 | FR-15.1, FR-15.2 |
 | F18 | `base.html`, permission-aware navbar, homepage, 404 and 500 pages | core | P | 2 | §3.1.1 UI, FR-14.1, FR-14.2 |

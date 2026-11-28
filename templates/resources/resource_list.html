@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load status_badges %}
+
+{% block title %}Resource directory | {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <h1 class="h3 mb-0">Resource directory</h1>
+  {% if perms.resources.add_resource %}
+  <a class="btn btn-primary" href="{% url 'resources:resource_create' %}">New resource</a>
+  {% endif %}
+</div>
+
+<form class="row g-2 mb-3" method="get">
+  <div class="col-md-4">
+    <label class="form-label" for="q">Search</label>
+    <input class="form-control" type="search" id="q" name="q" value="{{ query }}" placeholder="Name, address or notes">
+  </div>
+  <div class="col-md-3">
+    <label class="form-label" for="type">Type</label>
+    <select class="form-select" id="type" name="type">
+      <option value="">All types</option>
+      {% for value, label in type_choices %}<option value="{{ value }}" {% if type_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3">
+    <label class="form-label" for="district">District</label>
+    <select class="form-select" id="district" name="district">
+      <option value="">All districts</option>
+      {% for value, label in district_choices %}<option value="{{ value }}" {% if district_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-2 d-flex align-items-end">
+    <button type="submit" class="btn btn-outline-primary w-100">Filter</button>
+  </div>
+</form>
+
+<form method="post" action="{% url 'disasters:preferred_location' %}" class="mb-4">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label" for="preferred">Preferred district</label>
+      <select class="form-select" id="preferred" name="district">
+        {% for value, label in district_choices %}<option value="{{ value }}" {% if preferred_district == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-auto"><button type="submit" class="btn btn-outline-success">Save</button></div>
+    <div class="col-auto"><button type="submit" name="clear" value="1" class="btn btn-outline-secondary">Clear</button></div>
+  </div>
+  {% if preferred_district %}<p class="small text-muted mt-2 mb-0">Applying saved preference: {{ preferred_district }}</p>{% endif %}
+</form>
+
+{% if resources %}
+<div class="row g-3">
+  {% for resource in resources %}
+  <div class="col-md-6 col-lg-4">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h5"><a href="{% url 'resources:resource_detail' pk=resource.pk %}">{{ resource.name }}</a></h2>
+        <p class="mb-1 small text-muted">{{ resource.get_resource_type_display }} · {{ resource.get_district_display }}</p>
+        <p class="mb-2">{{ resource.address }}</p>
+        <p class="mb-2">{{ resource.availability_status|status_badge }}{% if resource.capacity != None %} <span class="badge bg-light text-dark border">Capacity: {{ resource.capacity }}</span>{% endif %}</p>
+        <p class="mb-0 small"><strong>Contact:</strong> {{ resource.contact_number }}</p>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+<nav class="mt-4" aria-label="Resource pages">
+  <ul class="pagination">
+    {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?q={{ query }}&type={{ type_filter }}&district={{ district_filter }}&page={{ page_obj.previous_page_number }}">Previous</a></li>{% endif %}
+    <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+    {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?q={{ query }}&type={{ type_filter }}&district={{ district_filter }}&page={{ page_obj.next_page_number }}">Next</a></li>{% endif %}
+  </ul>
+</nav>
+{% else %}
+<p class="text-muted">No resources found for these filters.</p>
+{% endif %}
+{% endblock %}

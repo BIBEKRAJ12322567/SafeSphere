@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from config.choices import AlertStatus, DisasterType
+from config.choices import AlertStatus, DisasterType, PUNJAB_DISTRICTS
 
 from .forms import AlertForm, DisasterForm
 from .models import Alert, Disaster, SafetyGuide
@@ -47,11 +47,21 @@ def alert_list(request):
     if disaster_type not in {value for value, _label in DisasterType.choices}:
         disaster_type = ""
 
+    district = request.GET.get("district", "")
+    if district not in {value for value, _label in PUNJAB_DISTRICTS}:
+        district = ""
+    if not district:
+        preferred = request.session.get("preferred_district", "")
+        if preferred in {value for value, _label in PUNJAB_DISTRICTS}:
+            district = preferred
+
     queryset = Alert.objects.select_related("disaster").order_by("-created_at", "-pk")
     if status != "all":
         queryset = queryset.filter(status=status)
     if disaster_type:
         queryset = queryset.filter(disaster__disaster_type=disaster_type)
+    if district:
+        queryset = queryset.filter(disaster__district=district)
 
     page_obj = _page(request, queryset, 10)
     return render(
@@ -64,6 +74,8 @@ def alert_list(request):
             "type_filter": disaster_type,
             "status_choices": AlertStatus.choices,
             "type_choices": DisasterType.choices,
+            "district_filter": district,
+            "district_choices": PUNJAB_DISTRICTS,
         },
     )
 
@@ -130,6 +142,31 @@ def alert_dismiss(request):
         require_https=request.is_secure(),
     ):
         next_url = reverse("core:home")
+    return redirect(next_url)
+
+
+@require_POST
+def preferred_location(request):
+    """Store/clear a preferred Punjab district in the session, then PRG."""
+    district = request.POST.get("district", "")
+    valid = {value for value, _label in PUNJAB_DISTRICTS}
+    if request.POST.get("clear"):
+        request.session.pop("preferred_district", None)
+        messages.success(request, "Preferred location cleared.")
+    elif district in valid:
+        request.session["preferred_district"] = district
+        label = dict(PUNJAB_DISTRICTS)[district]
+        messages.success(request, f"Preferred location set to {label}.")
+    else:
+        messages.error(request, "Choose a valid Punjab district.")
+
+    next_url = request.POST.get("next", "")
+    if not url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        next_url = reverse("resources:resource_list")
     return redirect(next_url)
 
 
