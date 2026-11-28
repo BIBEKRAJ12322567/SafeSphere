@@ -2,6 +2,7 @@ from django.conf import settings
 from django.db import models
 
 from config.choices import (
+    DisasterType,
     EmergencyReportStatus,
     HelpCategory,
     HelpRequestStatus,
@@ -20,6 +21,7 @@ class EmergencyReport(models.Model):
         related_name="emergency_reports",
     )
     title = models.CharField(max_length=150)
+    disaster_type = models.CharField(max_length=20, choices=DisasterType.choices)
     description = models.TextField()
     location = models.CharField(max_length=255)
     district = models.CharField(max_length=60, choices=PUNJAB_DISTRICTS, blank=True)

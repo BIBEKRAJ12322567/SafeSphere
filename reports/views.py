@@ -1,3 +1,257 @@
-from django.shortcuts import render
+from datetime import datetime, time, timedelta
 
-# Create your views here.
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required, permission_required
+from django.core.paginator import Paginator
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from config.choices import EmergencyReportStatus, HelpCategory, HelpRequestStatus, Severity
+
+from .forms import EmergencyReportForm, HelpRequestForm, SOSForm
+from .models import EmergencyReport, HelpRequest
+
+REPORT_TRANSITIONS = {
+    EmergencyReportStatus.PENDING: EmergencyReportStatus.UNDER_REVIEW,
+    EmergencyReportStatus.UNDER_REVIEW: EmergencyReportStatus.RESPONDING,
+    EmergencyReportStatus.RESPONDING: EmergencyReportStatus.RESOLVED,
+}
+HELP_TRANSITIONS = {
+    HelpRequestStatus.PENDING: HelpRequestStatus.ASSIGNED,
+    HelpRequestStatus.ASSIGNED: HelpRequestStatus.IN_PROGRESS,
+    HelpRequestStatus.IN_PROGRESS: HelpRequestStatus.FULFILLED,
+}
+
+
+def _page(request, queryset):
+    return Paginator(queryset, 10).get_page(request.GET.get("page"))
+
+
+def _is_report_admin(user):
+    """Admin authority comes from Django Group permissions, not Profile.role."""
+    return user.has_perm("reports.view_emergencyreport")
+
+
+def _is_help_admin(user):
+    return user.has_perm("reports.view_helprequest")
+
+
+# ---------------------------------------------------------------------------
+# Emergency reports and SOS
+# ---------------------------------------------------------------------------
+
+@login_required
+def report_list(request):
+    """Own reports for citizens; all reports (SOS first) for Admin, filterable."""
+    is_admin = _is_report_admin(request.user)
+    queryset = EmergencyReport.objects.select_related("reporter", "disaster")
+    if not is_admin:
+        queryset = queryset.filter(reporter=request.user)
+
+    status = request.GET.get("status", "")
+    if status in {value for value, _label in EmergencyReportStatus.choices}:
+        queryset = queryset.filter(status=status)
+    else:
+        status = ""
+
+    ordering = ["-is_sos", "-created_at", "-pk"] if is_admin else ["-created_at", "-pk"]
+    page_obj = _page(request, queryset.order_by(*ordering))
+    return render(
+        request,
+        "reports/report_list.html",
+        {
+            "page_obj": page_obj,
+            "reports": page_obj.object_list,
+            "is_admin": is_admin,
+            "status_filter": status,
+            "status_choices": EmergencyReportStatus.choices,
+        },
+    )
+
+
+@login_required
+def report_detail(request, pk):
+    """Owner or Admin only. Other users get 404, never a permission hint."""
+    report = get_object_or_404(EmergencyReport.objects.select_related("reporter"), pk=pk)
+    if not _is_report_admin(request.user) and report.reporter_id != request.user.pk:
+        raise Http404("No report matches this id for this user.")
+    return render(
+        request,
+        "reports/report_detail.html",
+        {
+            "report": report,
+            "is_admin": _is_report_admin(request.user),
+            "next_status": REPORT_TRANSITIONS.get(report.status),
+        },
+    )
+
+
+@login_required
+def report_create(request):
+    """Full report form with server-side phone/photo validation, then PRG."""
+    if request.method == "POST":
+        form = EmergencyReportForm(request.POST, request.FILES)
+        if form.is_valid():
+            report = form.save(commit=False)
+            report.reporter = request.user
+            report.save()
+            messages.success(request, f"Report submitted. Reference #{report.pk}.")
+            return redirect("reports:report_detail", pk=report.pk)
+    else:
+        form = EmergencyReportForm()
+    return render(request, "reports/report_form.html", {"form": form})
+
+
+@login_required
+def sos_create(request):
+    """Short SOS form: forces is_sos=True, severity Critical, status Pending."""
+    if request.method == "POST":
+        form = SOSForm(request.POST)
+        if form.is_valid():
+            data = form.cleaned_data
+            report = EmergencyReport.objects.create(
+                reporter=request.user,
+                title=f"SOS - {data['location']}"[:150],
+                disaster_type=data["disaster_type"],
+                district=data["district"],
+                location=data["location"],
+                description=data["description"] or "SOS",
+                severity=Severity.CRITICAL,
+                contact_phone=data["contact_phone"],
+                is_sos=True,
+                status=EmergencyReportStatus.PENDING,
+            )
+            messages.success(request, f"SOS raised. Reference #{report.pk}.")
+            return redirect("reports:report_detail", pk=report.pk)
+    else:
+        form = SOSForm()
+    return render(request, "reports/sos_form.html", {"form": form})
+
+
+@login_required
+@permission_required("reports.change_emergencyreport", raise_exception=True)
+@require_POST
+def report_status(request, pk):
+    """Admin-only POST status change; only the next forward step is allowed."""
+    report = get_object_or_404(EmergencyReport, pk=pk)
+    target = request.POST.get("status", "")
+    allowed = REPORT_TRANSITIONS.get(report.status)
+    if target != allowed:
+        messages.error(request, "That status change is not allowed.")
+    else:
+        report.status = target
+        report.save(update_fields=["status", "updated_at"])
+        messages.success(request, f"Report marked {report.get_status_display()}.")
+    return redirect("reports:report_detail", pk=report.pk)
+
+
+# ---------------------------------------------------------------------------
+# Help requests
+# ---------------------------------------------------------------------------
+
+@login_required
+def help_list(request):
+    """Own requests for citizens; Admin gets filters by type, status, date and people."""
+    is_admin = _is_help_admin(request.user)
+    queryset = HelpRequest.objects.all()
+    if not is_admin:
+        queryset = queryset.filter(requester=request.user)
+
+    category = request.GET.get("category", "")
+    if category in {value for value, _label in HelpCategory.choices}:
+        queryset = queryset.filter(category=category)
+    else:
+        category = ""
+
+    status = request.GET.get("status", "")
+    if status in {value for value, _label in HelpRequestStatus.choices}:
+        queryset = queryset.filter(status=status)
+    else:
+        status = ""
+
+    date = request.GET.get("date", "")
+    if date:
+        try:
+            chosen = datetime.strptime(date, "%Y-%m-%d").date()
+        except ValueError:
+            date = ""
+        else:
+            start = timezone.make_aware(datetime.combine(chosen, time.min))
+            queryset = queryset.filter(
+                created_at__gte=start, created_at__lt=start + timedelta(days=1)
+            )
+
+    min_people = request.GET.get("min_people", "")
+    if min_people.isdigit():
+        queryset = queryset.filter(people_affected__gte=int(min_people))
+    else:
+        min_people = ""
+
+    page_obj = _page(request, queryset.order_by("-created_at", "-pk"))
+    return render(
+        request,
+        "reports/help_list.html",
+        {
+            "page_obj": page_obj,
+            "requests": page_obj.object_list,
+            "is_admin": is_admin,
+            "category_filter": category,
+            "status_filter": status,
+            "date_filter": date,
+            "min_people": min_people,
+            "category_choices": HelpCategory.choices,
+            "status_choices": HelpRequestStatus.choices,
+        },
+    )
+
+
+@login_required
+def help_detail(request, pk):
+    """Owner or Admin only; other users get 404."""
+    help_request = get_object_or_404(HelpRequest.objects.select_related("requester"), pk=pk)
+    if not _is_help_admin(request.user) and help_request.requester_id != request.user.pk:
+        raise Http404("No help request matches this id for this user.")
+    return render(
+        request,
+        "reports/help_detail.html",
+        {
+            "help_request": help_request,
+            "is_admin": _is_help_admin(request.user),
+            "next_status": HELP_TRANSITIONS.get(help_request.status),
+        },
+    )
+
+
+@login_required
+def help_create(request):
+    """Create a help request for the signed-in user, then PRG with a message."""
+    if request.method == "POST":
+        form = HelpRequestForm(request.POST)
+        if form.is_valid():
+            help_request = form.save(commit=False)
+            help_request.requester = request.user
+            help_request.save()
+            messages.success(request, f"Help request submitted. Reference #{help_request.pk}.")
+            return redirect("reports:help_detail", pk=help_request.pk)
+    else:
+        form = HelpRequestForm()
+    return render(request, "reports/help_form.html", {"form": form})
+
+
+@login_required
+@permission_required("reports.change_helprequest", raise_exception=True)
+@require_POST
+def help_status(request, pk):
+    """Admin-only POST status change; only the next forward step is allowed."""
+    help_request = get_object_or_404(HelpRequest, pk=pk)
+    target = request.POST.get("status", "")
+    allowed = HELP_TRANSITIONS.get(help_request.status)
+    if target != allowed:
+        messages.error(request, "That status change is not allowed.")
+    else:
+        help_request.status = target
+        help_request.save(update_fields=["status", "updated_at"])
+        messages.success(request, f"Request marked {help_request.get_status_display()}.")
+    return redirect("reports:help_detail", pk=help_request.pk)

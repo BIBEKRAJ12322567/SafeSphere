@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}New emergency report | {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-8">
+  <h1 class="h3 mb-3">New emergency report</h1>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {% for field in form %}
+    <div class="mb-3">
+      {{ field.label_tag }}
+      {{ field }}
+      {% if field.errors %}<div class="field-error">{% for error in field.errors %}{{ error }}{% endfor %}</div>{% endif %}
+      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-primary">Submit report</button>
+    <a class="btn btn-link" href="{% url 'reports:report_list' %}">Cancel</a>
+  </form>
+  <p class="text-muted small mt-3">JPG or PNG only, up to 5 MB. Phone: 10–13 digits, optional leading +.</p>
+</div></div>
+{% endblock %}

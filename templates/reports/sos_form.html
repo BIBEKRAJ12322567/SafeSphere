@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Send SOS | {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-7">
+  <h1 class="h3 mb-3 text-danger">Send SOS</h1>
+  <div class="alert alert-danger">This creates a Critical emergency report that appears first for administrators. If you are in immediate danger, call 112.</div>
+  <form method="post">
+    {% csrf_token %}
+    {% for field in form %}
+    <div class="mb-3">
+      {{ field.label_tag }}
+      {{ field }}
+      {% if field.errors %}<div class="field-error">{% for error in field.errors %}{{ error }}{% endfor %}</div>{% endif %}
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-danger btn-lg">Send SOS</button>
+  </form>
+</div></div>
+{% endblock %}

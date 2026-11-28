@@ -22,21 +22,34 @@ def validate_phone_number(value):
 
 
 def validate_report_image(image):
-    """Accept only JPG/PNG images up to 5 MB; reject everything else."""
-    if image.content_type not in ALLOWED_CONTENT_TYPES:
+    """Accept only JPG/PNG images up to 5 MB; reject everything else.
+
+    Works both for a raw UploadedFile (form validation) and for an
+    ImageFieldFile (model.full_clean() from a ModelForm's _post_clean).
+    """
+    def attr(obj, name, default=None):
+        if hasattr(obj, name):
+            return getattr(obj, name)
+        inner = getattr(obj, "file", None)
+        if inner is not None and hasattr(inner, name):
+            return getattr(inner, name)
+        return default
+
+    if attr(image, "content_type") not in ALLOWED_CONTENT_TYPES:
         raise ValidationError("Only JPG and PNG images are allowed.")
 
-    if image.size > MAX_IMAGE_SIZE:
+    size = attr(image, "size")
+    if size is not None and size > MAX_IMAGE_SIZE:
         raise ValidationError("Image file too large (maximum 5 MB).")
 
     try:
         from PIL import Image
 
         image.seek(0)
-        with Image.open(image) as uploaded:
-            if (uploaded.format or "").upper() not in ALLOWED_PIL_FORMATS:
+        with Image.open(image) as opened:
+            if (opened.format or "").upper() not in ALLOWED_PIL_FORMATS:
                 raise ValidationError("Only JPG and PNG images are allowed.")
-            uploaded.verify()
+            opened.verify()
     except ValidationError:
         raise
     except Exception as exc:  # corrupt or not really an image

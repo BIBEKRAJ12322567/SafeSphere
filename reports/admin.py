@@ -8,6 +8,7 @@ class EmergencyReportAdmin(admin.ModelAdmin):
     list_display = (
         "id",
         "title",
+        "disaster_type",
         "reporter",
         "location",
         "severity",
@@ -16,7 +17,7 @@ class EmergencyReportAdmin(admin.ModelAdmin):
         "status",
         "created_at",
     )
-    list_filter = ("is_sos", "status", "severity", "district")
+    list_filter = ("is_sos", "status", "severity", "disaster_type", "district")
     search_fields = ("title", "description", "location", "contact_phone", "reporter__username")
     date_hierarchy = "created_at"
 

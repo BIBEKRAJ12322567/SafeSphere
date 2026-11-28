@@ -2,13 +2,25 @@ import io
 
 from PIL import Image
 
+from datetime import timedelta
+
 from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
 
-from config.choices import DisasterType, HelpCategory, HelpRequestStatus, Severity
+from config.choices import (
+    DisasterType,
+    EmergencyReportStatus,
+    HelpCategory,
+    HelpRequestStatus,
+    Severity,
+)
 from core.validators import validate_report_image
 from disasters.models import Disaster
 
@@ -34,6 +46,7 @@ class ReportModelTests(TestCase):
         data = {
             "reporter": self.user,
             "title": "Water entering homes",
+            "disaster_type": DisasterType.FLOOD,
             "description": "Water entering homes",
             "location": "Ward 5",
             "severity": Severity.HIGH,
@@ -135,6 +148,14 @@ class PhotoValidationTests(TestCase):
         with self.assertRaises(ValidationError):
             validate_report_image(upload)
 
+    def test_fake_png_content_is_rejected_not_just_extension(self):
+        """Pillow must verify real image bytes, so a .png name alone is not enough."""
+        upload = SimpleUploadedFile(
+            "fake.png", b"this is definitely not an image", content_type="image/png"
+        )
+        with self.assertRaises(ValidationError):
+            validate_report_image(upload)
+
     def test_file_over_5mb_is_rejected(self):
         upload = SimpleUploadedFile(
             "big.png", one_pixel_png() + b"0" * (5 * 1024 * 1024), content_type="image/png"
@@ -151,3 +172,310 @@ class ReportsAdminTests(TestCase):
             self.assertTrue(model_admin.list_display)
             self.assertTrue(model_admin.list_filter)
             self.assertTrue(model_admin.search_fields)
+
+
+class Phase6Base(TestCase):
+    def setUp(self):
+        self.client.raise_request_exception = False
+        self.citizen = User.objects.create_user(username="citizen", password="SafePass123!")
+        self.other = User.objects.create_user(username="other", password="SafePass123!")
+        self.admin = User.objects.create_user(
+            username="staffadmin", password="SafePass123!", is_staff=True
+        )
+        call_command("setup_groups", verbosity=0)
+        self.admin.groups.add(Group.objects.get(name="Admin"))
+        self.disaster = Disaster.objects.create(
+            name="Flood", disaster_type=DisasterType.FLOOD, district="ludhiana"
+        )
+
+    def report_payload(self, **overrides):
+        data = {
+            "title": "Water in the street",
+            "disaster_type": DisasterType.FLOOD,
+            "district": "ludhiana",
+            "location": "Ward 5",
+            "description": "Water is entering homes.",
+            "severity": Severity.HIGH,
+            "contact_phone": "9876543210",
+        }
+        data.update(overrides)
+        return data
+
+    def sos_payload(self, **overrides):
+        data = {
+            "disaster_type": DisasterType.FIRE,
+            "district": "patiala",
+            "location": "Main bazaar",
+            "description": "Fire",
+            "contact_phone": "+919876543210",
+        }
+        data.update(overrides)
+        return data
+
+    def help_payload(self, **overrides):
+        data = {
+            "category": HelpCategory.FOOD,
+            "description": "Need food for four people",
+            "location": "Patiala",
+            "district": "patiala",
+            "people_affected": 4,
+            "severity": Severity.MEDIUM,
+            "contact_phone": "9876543210",
+        }
+        data.update(overrides)
+        return data
+
+    def make_report(self, reporter=None, **overrides):
+        data = {
+            "reporter": reporter or self.citizen,
+            "title": "Existing report",
+            "disaster_type": DisasterType.FLOOD,
+            "description": "Description",
+            "location": "Ludhiana",
+            "severity": Severity.HIGH,
+        }
+        data.update(overrides)
+        return EmergencyReport.objects.create(**data)
+
+    def make_help(self, requester=None, **overrides):
+        data = {
+            "requester": requester or self.citizen,
+            "category": HelpCategory.FOOD,
+            "description": "Need help",
+            "location": "Patiala",
+            "severity": Severity.MEDIUM,
+        }
+        data.update(overrides)
+        return HelpRequest.objects.create(**data)
+
+
+class Phase6AccessTests(Phase6Base):
+    def test_anonymous_visitors_are_redirected_to_login(self):
+        protected = [
+            reverse("reports:report_list"),
+            reverse("reports:report_create"),
+            reverse("reports:sos_create"),
+            reverse("reports:help_list"),
+            reverse("reports:help_create"),
+        ]
+        for url in protected:
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 302)
+            self.assertIn("/accounts/login/", response.url)
+
+    def test_citizen_sees_only_own_reports_and_admin_sees_all_sos_first(self):
+        own_sos = self.make_report(is_sos=True, title="My SOS")
+        own = self.make_report(title="My report")
+        foreign = self.make_report(reporter=self.other, title="Other report")
+
+        self.client.force_login(self.citizen)
+        citizen_page = self.client.get(reverse("reports:report_list"))
+        self.assertContains(citizen_page, own.title)
+        self.assertNotContains(citizen_page, foreign.title)
+
+        self.client.force_login(self.admin)
+        admin_page = self.client.get(reverse("reports:report_list"))
+        self.assertContains(admin_page, own_sos.title)
+        self.assertContains(admin_page, foreign.title)
+        titles = [r.title for r in admin_page.context["reports"]]
+        self.assertEqual(titles[0], own_sos.title)
+
+    def test_report_status_filter(self):
+        self.make_report(title="Pending one", status=EmergencyReportStatus.PENDING)
+        self.make_report(title="Resolved one", status=EmergencyReportStatus.RESOLVED)
+        self.client.force_login(self.citizen)
+        response = self.client.get(
+            reverse("reports:report_list"), {"status": EmergencyReportStatus.RESOLVED}
+        )
+        self.assertContains(response, "Resolved one")
+        self.assertNotContains(response, "Pending one")
+
+    def test_report_detail_is_owner_or_admin_only(self):
+        report = self.make_report()
+        url = reverse("reports:report_detail", args=[report.pk])
+        self.client.force_login(self.citizen)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_help_detail_is_owner_or_admin_only(self):
+        help_request = self.make_help()
+        url = reverse("reports:help_detail", args=[help_request.pk])
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_volunteers_cannot_see_other_users_reports(self):
+        volunteer = User.objects.create_user(username="volunteer", password="SafePass123!")
+        volunteer.groups.add(Group.objects.get(name="Volunteer"))
+        self.assertFalse(volunteer.has_perm("reports.view_emergencyreport"))
+
+        own = self.make_report(reporter=volunteer, title="Volunteer own report")
+        foreign = self.make_report(reporter=self.citizen, title="Citizen secret report")
+        self.client.force_login(volunteer)
+
+        listing = self.client.get(reverse("reports:report_list"))
+        self.assertContains(listing, own.title)
+        self.assertNotContains(listing, foreign.title)
+        self.assertEqual(
+            self.client.get(reverse("reports:report_detail", args=[foreign.pk])).status_code, 404
+        )
+        self.assertEqual(
+            self.client.get(reverse("reports:report_detail", args=[own.pk])).status_code, 200
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("reports:report_status", args=[foreign.pk]),
+                {"status": EmergencyReportStatus.UNDER_REVIEW},
+            ).status_code,
+            403,
+        )
+
+
+class Phase6ReportFormTests(Phase6Base):
+    def test_full_report_creation_prg_and_defaults(self):
+        self.client.force_login(self.citizen)
+        response = self.client.post(
+            reverse("reports:report_create"), self.report_payload(), follow=True
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Report submitted")
+        report = EmergencyReport.objects.get(title="Water in the street")
+        self.assertEqual(report.reporter, self.citizen)
+        self.assertEqual(report.status, EmergencyReportStatus.PENDING)
+        self.assertEqual(report.contact_phone, "9876543210")
+        self.assertEqual(report.disaster_type, DisasterType.FLOOD)
+        self.assertFalse(report.is_sos)
+
+    def test_invalid_phone_and_photo_are_rejected(self):
+        self.client.force_login(self.citizen)
+        response = self.client.post(
+            reverse("reports:report_create"), self.report_payload(contact_phone="123")
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(EmergencyReport.objects.exists())
+        self.assertContains(response, "Enter a valid phone number")
+
+        gif = SimpleUploadedFile("bad.gif", b"GIF89a", content_type="image/gif")
+        response = self.client.post(
+            reverse("reports:report_create"), self.report_payload(photo=gif)
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(EmergencyReport.objects.exists())
+
+    def test_valid_photo_is_saved(self):
+        self.client.force_login(self.citizen)
+        photo = SimpleUploadedFile("ok.png", one_pixel_png(), content_type="image/png")
+        self.client.post(reverse("reports:report_create"), self.report_payload(photo=photo))
+        report = EmergencyReport.objects.get(title="Water in the street")
+        self.assertTrue(report.photo.name.startswith("reports/emergency/"))
+        report.photo.delete(save=False)
+
+    def test_sos_sets_critical_priority(self):
+        self.client.force_login(self.citizen)
+        self.assertEqual(self.client.get(reverse("reports:sos_create")).status_code, 200)
+        response = self.client.post(reverse("reports:sos_create"), self.sos_payload())
+        report = EmergencyReport.objects.get(is_sos=True)
+        self.assertEqual(report.status, EmergencyReportStatus.PENDING)
+        self.assertEqual(report.severity, Severity.CRITICAL)
+        self.assertEqual(report.disaster_type, DisasterType.FIRE)
+        self.assertTrue(report.title.startswith("SOS"))
+        self.assertRedirects(response, reverse("reports:report_detail", args=[report.pk]))
+
+    def test_invalid_sos_phone_is_rejected(self):
+        self.client.force_login(self.citizen)
+        response = self.client.post(
+            reverse("reports:sos_create"), self.sos_payload(contact_phone="abc")
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(EmergencyReport.objects.exists())
+
+
+class Phase6StatusTests(Phase6Base):
+    def test_report_status_is_admin_only_post_and_forward_only(self):
+        report = self.make_report()
+        url = reverse("reports:report_status", args=[report.pk])
+
+        self.client.force_login(self.citizen)
+        self.assertEqual(
+            self.client.post(url, {"status": EmergencyReportStatus.UNDER_REVIEW}).status_code, 403
+        )
+
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        bad = self.client.post(url, {"status": EmergencyReportStatus.RESOLVED})
+        self.assertRedirects(bad, reverse("reports:report_detail", args=[report.pk]))
+        report.refresh_from_db()
+        self.assertEqual(report.status, EmergencyReportStatus.PENDING)
+
+        self.client.post(url, {"status": EmergencyReportStatus.UNDER_REVIEW})
+        report.refresh_from_db()
+        self.assertEqual(report.status, EmergencyReportStatus.UNDER_REVIEW)
+
+    def test_help_status_is_admin_only_post_and_forward_only(self):
+        help_request = self.make_help()
+        url = reverse("reports:help_status", args=[help_request.pk])
+
+        self.client.force_login(self.citizen)
+        self.assertEqual(
+            self.client.post(url, {"status": HelpRequestStatus.ASSIGNED}).status_code, 403
+        )
+
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.client.post(url, {"status": HelpRequestStatus.FULFILLED})
+        help_request.refresh_from_db()
+        self.assertEqual(help_request.status, HelpRequestStatus.PENDING)
+        self.client.post(url, {"status": HelpRequestStatus.ASSIGNED})
+        help_request.refresh_from_db()
+        self.assertEqual(help_request.status, HelpRequestStatus.ASSIGNED)
+
+
+class Phase6HelpTests(Phase6Base):
+    def test_help_create_prg_and_defaults(self):
+        self.client.force_login(self.citizen)
+        response = self.client.post(
+            reverse("reports:help_create"), self.help_payload(), follow=True
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Help request submitted")
+        help_request = HelpRequest.objects.get(description="Need food for four people")
+        self.assertEqual(help_request.requester, self.citizen)
+        self.assertEqual(help_request.status, HelpRequestStatus.PENDING)
+        self.assertEqual(help_request.people_affected, 4)
+
+    def test_help_list_own_and_admin_filters(self):
+        own = self.make_help(description="Mine food")
+        foreign = self.make_help(requester=self.other, description="Theirs water", category=HelpCategory.WATER)
+        old = self.make_help(requester=self.other, description="Old medical", category=HelpCategory.MEDICAL)
+        old_datetime = timezone.now() - timedelta(days=2)
+        old_date = timezone.localtime(old_datetime).date()
+        HelpRequest.objects.filter(pk=old.pk).update(created_at=old_datetime)
+
+        self.client.force_login(self.citizen)
+        citizen_page = self.client.get(reverse("reports:help_list"))
+        self.assertContains(citizen_page, own.description)
+        self.assertNotContains(citizen_page, foreign.description)
+
+        self.client.force_login(self.admin)
+        by_type = self.client.get(reverse("reports:help_list"), {"category": HelpCategory.WATER})
+        self.assertContains(by_type, foreign.description)
+        self.assertNotContains(by_type, own.description)
+        by_date = self.client.get(
+            reverse("reports:help_list"),
+            {"date": old_date.isoformat()},
+        )
+        self.assertContains(by_date, old.description)
+        by_people = self.client.get(reverse("reports:help_list"), {"min_people": 5})
+        self.assertEqual(len(by_people.context["requests"]), 0)
+
+    def test_invalid_help_phone_is_rejected(self):
+        self.client.force_login(self.citizen)
+        response = self.client.post(
+            reverse("reports:help_create"), self.help_payload(contact_phone="123")
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(HelpRequest.objects.exists())
