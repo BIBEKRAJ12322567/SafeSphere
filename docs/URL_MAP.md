@@ -34,10 +34,16 @@ Admin-only views below are protected with `@login_required` plus `@permission_re
 | `/alerts/preferred-location/` | `disasters:preferred_location` | save/clear district | P | POST `district` or `clear=1`; session default filter for alert **and** resource lists |
 | `/guides/` | `disasters:guide_list` | guide list | P | GET `?q=` search, `?type=` filter; paginated 10 |
 | `/guides/<slug:slug>/` | `disasters:guide_detail` | guide detail | P | GET by unique slug; 404 for unknown slug (replaces earlier `<int:pk>` draft) |
-| `/check-in/` | `disasters:check_in` | check-in | L | GET/POST; **Phase 8** (only when an active disaster exists) |
-| `/contacts/` | `disasters:contact_list` | contacts | L | GET/POST; **Phase 8** emergency services directory |
-| `/checklist/` | `disasters:checklist` | checklist | L | GET/POST; **Phase 8** progress percentage |
-| `/recovery/` | `disasters:recovery_list` | recovery updates | P | GET; **Phase 8** newest first |
+| `/check-in/` | `disasters:check_in` | check-in | L | GET form / POST `update_or_create`; only while a disaster is active; Admin counts table |
+| `/contacts/` | `disasters:contact_list` | contacts | L | GET; grouped by category; Admin buttons via permissions |
+| `/contacts/new/` | `disasters:contact_create` | create contact | A | GET form / POST save, PRG + message |
+| `/contacts/<int:pk>/edit/` | `disasters:contact_update` | edit contact | A | GET form / POST save, PRG + message |
+| `/contacts/<int:pk>/delete/` | `disasters:contact_delete` | delete contact | A | GET confirmation / POST delete |
+| `/checklist/` | `disasters:checklist` | checklist | L | GET list + POST tick/untick (`item_id`); done/total and percentage |
+| `/recovery/` | `disasters:recovery_list` | recovery updates | P | GET; newest first, paginated 10 |
+| `/recovery/new/` | `disasters:recovery_create` | create update | A | GET form / POST save, PRG + message |
+| `/recovery/<int:pk>/edit/` | `disasters:recovery_update` | edit update | A | GET form / POST save, PRG + message |
+| `/recovery/<int:pk>/delete/` | `disasters:recovery_delete` | delete update | A | GET confirmation / POST delete |
 
 ## Reports
 

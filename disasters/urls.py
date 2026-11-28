@@ -21,4 +21,15 @@ urlpatterns = [
     path("alerts/new/", views.alert_create, name="alert_create"),
     path("alerts/<int:pk>/edit/", views.alert_update, name="alert_update"),
     path("alerts/<int:pk>/delete/", views.alert_delete, name="alert_delete"),
+    # Should-tier features
+    path("checklist/", views.checklist, name="checklist"),
+    path("contacts/", views.contact_list, name="contact_list"),
+    path("contacts/new/", views.contact_create, name="contact_create"),
+    path("contacts/<int:pk>/edit/", views.contact_update, name="contact_update"),
+    path("contacts/<int:pk>/delete/", views.contact_delete, name="contact_delete"),
+    path("check-in/", views.check_in, name="check_in"),
+    path("recovery/", views.recovery_list, name="recovery_list"),
+    path("recovery/new/", views.recovery_create, name="recovery_create"),
+    path("recovery/<int:pk>/edit/", views.recovery_update, name="recovery_update"),
+    path("recovery/<int:pk>/delete/", views.recovery_delete, name="recovery_delete"),
 ]

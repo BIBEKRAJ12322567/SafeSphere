@@ -1,12 +1,16 @@
+from django.conf import settings
 from django.db import models
 from django.utils.text import slugify
 
 from config.choices import (
+    CheckInStatus,
+    ContactCategory,
     DisasterStatus,
     DisasterType,
     PUNJAB_DISTRICTS,
     Severity,
 )
+from core.validators import validate_phone_number
 
 
 class Disaster(models.Model):
@@ -90,6 +94,119 @@ class SafetyGuide(models.Model):
                 number += 1
             self.slug = slug
         super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.title
+
+
+# ---------------------------------------------------------------------------
+# Should-tier models (Phase 8 stage 2)
+# ---------------------------------------------------------------------------
+
+class ChecklistItem(models.Model):
+    """An Admin-defined preparation task belonging to a SafetyGuide (FR-9.1)."""
+
+    guide = models.ForeignKey(
+        SafetyGuide, on_delete=models.CASCADE, related_name="checklist_items"
+    )
+    title = models.CharField(max_length=150)
+    description = models.TextField(blank=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["guide", "sort_order", "title"]
+
+    def __str__(self):
+        return f"{self.guide.title}: {self.title}"
+
+
+class UserChecklistProgress(models.Model):
+    """One tick per user per checklist item (FR-9.2)."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="checklist_progress"
+    )
+    item = models.ForeignKey(
+        ChecklistItem, on_delete=models.CASCADE, related_name="progress"
+    )
+    completed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "item"], name="unique_user_checklist_item"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.user.username}: {self.item.title}"
+
+
+class EmergencyContact(models.Model):
+    """Emergency services directory entry (Police, Fire, Ambulance, ...)."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="emergency_contacts",
+    )
+    name = models.CharField(max_length=100)
+    phone = models.CharField(max_length=15, validators=[validate_phone_number])
+    category = models.CharField(max_length=20, choices=ContactCategory.choices)
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["category", "name"]
+
+    def __str__(self):
+        return f"{self.name} ({self.get_category_display()})"
+
+
+class SafetyCheckIn(models.Model):
+    """One Safe / Need Help check-in per user per disaster (FR-10.2)."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="check_ins"
+    )
+    disaster = models.ForeignKey(
+        Disaster, on_delete=models.CASCADE, related_name="check_ins"
+    )
+    status = models.CharField(
+        max_length=20, choices=CheckInStatus.choices, default=CheckInStatus.SAFE
+    )
+    note = models.TextField(blank=True)
+    checked_in_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "disaster"], name="unique_user_disaster_checkin"
+            )
+        ]
+        ordering = ["-checked_in_at"]
+
+    def __str__(self):
+        return f"{self.user.username}: {self.disaster.name} ({self.get_status_display()})"
+
+
+class RecoveryUpdate(models.Model):
+    """Admin-published recovery progress linked to a disaster (FR-12.x)."""
+
+    disaster = models.ForeignKey(
+        Disaster, on_delete=models.CASCADE, related_name="recovery_updates"
+    )
+    title = models.CharField(max_length=150)
+    message = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
 
     def __str__(self):
         return self.title

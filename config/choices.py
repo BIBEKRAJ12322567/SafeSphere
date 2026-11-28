@@ -123,6 +123,13 @@ class ResourceAvailability(TextChoices):
     CLOSED = "closed", "Closed"
 
 
+class CheckInStatus(TextChoices):
+    """'I'm Safe' check-in state (SRS FR-10.3)."""
+
+    SAFE = "safe", "Safe"
+    NEED_HELP = "need_help", "Need Help"
+
+
 # Punjab districts (India). Used by location dropdowns and the session filter.
 PUNJAB_DISTRICTS = (
     ("amritsar", "Amritsar"),
@@ -182,4 +189,7 @@ STATUS_BADGE_CLASSES = {
     "available": "success",
     "limited": "warning",
     "full": "danger",
+    # Check-in status.
+    "safe": "success",
+    "need_help": "danger",
 }

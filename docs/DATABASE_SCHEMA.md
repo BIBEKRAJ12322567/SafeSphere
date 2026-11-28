@@ -20,6 +20,7 @@ Frozen schema for SafeSphere. Model, field and URL names here are **not** to be 
 | `ContactCategory` | `police`, `fire`, `ambulance`, `hospital`, `disaster_control`, `other` |
 | `Availability` | `any`, `weekdays`, `weekends`, `evenings` — volunteer availability, **not** the Resource status |
 | `ResourceAvailability` | `available`, `limited`, `full`, `closed` — Resource status (team addition) |
+| `CheckInStatus` | `safe`, `need_help` — check-in status (team addition for FR-10.3) |
 | `PUNJAB_DISTRICTS` | Amritsar, Barnala, Bathinda, Faridkot, Fatehgarh Sahib, Fazilka, Ferozepur, Gurdaspur, Hoshiarpur, Jalandhar, Kapurthala, Ludhiana, Malerkotla, Mansa, Moga, Mohali, Pathankot, Patiala, Rupnagar, Sangrur, Shahid Bhagat Singh Nagar, Sri Muktsar Sahib, Tarn Taran |
 
 All models include `created_at = DateTimeField(auto_now_add=True)` and `updated_at = DateTimeField(auto_now=True)` unless stated otherwise.
@@ -78,18 +79,18 @@ Constraint: one-to-one with `User` implies unique. A `post_save` signal on `User
 `title` CharField(150) · `slug` SlugField(160, unique=True, blank=True, auto-filled from title) **(team addition)** · `disaster_type` DisasterType · `content` TextField
 
 ### ChecklistItem (Should)
-`title` CharField(150) · `description` TextField(blank=True) · `sort_order` PositiveSmallIntegerField(default=0) · `is_active` BooleanField(default=True)
+`guide` FK(SafetyGuide, CASCADE, related_name="checklist_items") **(required — SRS FR-9.1)** · `title` CharField(150) · `description` TextField(blank=True) · `sort_order` PositiveSmallIntegerField(default=0) · `is_active` BooleanField(default=True)
 
 ### UserChecklistProgress (Should)
 `user` FK(User, CASCADE) · `item` FK(ChecklistItem, CASCADE) · `completed_at` DateTimeField(auto_now_add=True)
 **Constraint:** `UniqueConstraint(fields=["user", "item"], name="unique_user_checklist_item")`
 
 ### EmergencyContact (Should)
-`user` FK(User, CASCADE, related_name="emergency_contacts") · `name` CharField(100) · `phone` CharField(15) · `category` ContactCategory · `description` TextField(blank=True)
+`user` FK(User, CASCADE, related_name="emergency_contacts") · `name` CharField(100) · `phone` CharField(15, validate_phone_number) · `category` ContactCategory · `description` TextField(blank=True)
 *An emergency services directory entry, not a personal relationship.*
 
 ### SafetyCheckIn (Should)
-`user` FK(User, CASCADE) · `disaster` FK(Disaster, CASCADE) — **required** · `note` TextField(blank=True) · `checked_in_at` DateTimeField(auto_now=True)
+`user` FK(User, CASCADE) · `disaster` FK(Disaster, CASCADE) — **required** · `status` CheckInStatus(`safe`, `need_help`, default=`safe`) **— team addition for SRS FR-10.3 counts** · `note` TextField(blank=True) · `checked_in_at` DateTimeField(auto_now=True)
 **Constraint:** `UniqueConstraint(fields=["user", "disaster"], name="unique_user_disaster_checkin")`. Use `update_or_create(user=..., disaster=...)`; SQLite treats NULLs as distinct, so the FK is never nullable.
 
 ### RecoveryUpdate (Should)

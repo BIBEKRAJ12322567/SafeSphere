@@ -6,8 +6,13 @@ values, and non-admin users never receive another user's reports or requests.
 
 from django.db.models import Count, Q
 
-from config.choices import AlertStatus, EmergencyReportStatus, HelpRequestStatus
-from disasters.models import Alert
+from config.choices import (
+    AlertStatus,
+    CheckInStatus,
+    EmergencyReportStatus,
+    HelpRequestStatus,
+)
+from disasters.models import Alert, RecoveryUpdate, SafetyCheckIn
 from reports.models import EmergencyReport, HelpRequest
 from resources.models import VolunteerProfile
 
@@ -57,6 +62,10 @@ def dashboard_context(user):
         "recent_reports": recent_reports,
         "is_admin": admin,
         "is_volunteer": is_volunteer(user),
+        "recent_updates": (
+            RecoveryUpdate.objects.select_related("disaster")
+            .order_by("-created_at", "-pk")[:5]
+        ),
     }
 
     if admin:
@@ -69,6 +78,14 @@ def dashboard_context(user):
             HelpRequest.objects.filter(status=HelpRequestStatus.PENDING)
             .select_related("requester")
             .order_by("-created_at", "-pk")[:5]
+        )
+        context["checkin_counts"] = (
+            SafetyCheckIn.objects.values("disaster__name")
+            .annotate(
+                safe=Count("id", filter=Q(status=CheckInStatus.SAFE)),
+                need_help=Count("id", filter=Q(status=CheckInStatus.NEED_HELP)),
+            )
+            .order_by("disaster__name")
         )
     else:
         context["own_reports"] = (

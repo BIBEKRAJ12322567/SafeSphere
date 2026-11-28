@@ -1,6 +1,8 @@
 from django import forms
 
-from .models import Alert, Disaster
+from config.choices import CheckInStatus
+
+from .models import Alert, Disaster, EmergencyContact, RecoveryUpdate, SafetyCheckIn
 
 
 class DisasterForm(forms.ModelForm):
@@ -35,3 +37,25 @@ class AlertForm(forms.ModelForm):
             "severity",
             "status",
         )
+
+
+class EmergencyContactForm(forms.ModelForm):
+    class Meta:
+        model = EmergencyContact
+        fields = ("user", "name", "phone", "category", "description")
+
+
+class CheckInForm(forms.Form):
+    disaster = forms.ModelChoiceField(queryset=None, label="Active disaster")
+    status = forms.ChoiceField(choices=CheckInStatus.choices)
+    note = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}), required=False)
+
+    def __init__(self, *args, active_disasters=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["disaster"].queryset = active_disasters if active_disasters is not None else Disaster.objects.filter(status="active")
+
+
+class RecoveryUpdateForm(forms.ModelForm):
+    class Meta:
+        model = RecoveryUpdate
+        fields = ("disaster", "title", "message")

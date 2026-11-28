@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}{% if object %}Edit recovery update{% else %}New recovery update{% endif %} | {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-8">
+  <h1 class="h3 mb-3">{% if object %}Edit recovery update{% else %}New recovery update{% endif %}</h1>
+  <form method="post">
+    {% csrf_token %}
+    {% for field in form %}
+    <div class="mb-3">
+      {{ field.label_tag }}{{ field }}
+      {% if field.errors %}<div class="field-error">{% for error in field.errors %}{{ error }}{% endfor %}</div>{% endif %}
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-primary">Save</button>
+    <a class="btn btn-link" href="{% url 'disasters:recovery_list' %}">Cancel</a>
+  </form>
+</div></div>
+{% endblock %}
