@@ -72,6 +72,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "core.context_processors.site_context",
                 "disasters.context_processors.alert_banner",
+                "resources.context_processors.volunteer_nav",
             ],
         },
     },

@@ -567,3 +567,31 @@ class Phase8Stage4PermissionTests(Phase8TaskBase):
         self.assertEqual(response.url, reverse("resources:volunteer_register"))
         followed = self.client.get(response.url, follow=True)
         self.assertContains(followed, "Register a volunteer profile first.")
+
+
+class VolunteerNavTests(Phase7Base):
+    def test_volunteer_with_profile_sees_my_tasks_everywhere(self):
+        VolunteerProfile.objects.create(user=self.volunteer, skills="First aid")
+        self.client.force_login(self.volunteer)
+
+        dashboard = self.client.get(reverse("core:dashboard"))
+        self.assertContains(dashboard, 'href="/volunteers/my-tasks/"')
+        self.assertContains(dashboard, "My tasks")
+        self.assertNotContains(dashboard, "Become a volunteer")
+
+        home = self.client.get(reverse("core:home"))
+        self.assertContains(home, 'href="/volunteers/my-tasks/"')
+
+    def test_volunteer_without_profile_sees_become_a_volunteer(self):
+        self.client.force_login(self.volunteer)
+        dashboard = self.client.get(reverse("core:dashboard"))
+        self.assertContains(dashboard, 'href="/volunteers/register/"')
+        self.assertContains(dashboard, "Become a volunteer")
+        self.assertNotContains(dashboard, 'href="/volunteers/my-tasks/"')
+
+    def test_citizen_and_admin_without_volunteer_membership_see_no_links(self):
+        for user in (self.citizen, self.admin):
+            self.client.force_login(user)
+            page = self.client.get(reverse("core:dashboard"))
+            self.assertNotContains(page, 'href="/volunteers/my-tasks/"')
+            self.assertNotContains(page, 'href="/volunteers/register/"')

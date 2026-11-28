@@ -43,7 +43,7 @@ class Resource(models.Model):
 
 
 class VolunteerProfile(models.Model):
-    """One-to-one volunteer details created by the separate Phase 7 form."""
+    """One-to-one volunteer details created by the separate registration form."""
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,

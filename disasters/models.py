@@ -100,7 +100,7 @@ class SafetyGuide(models.Model):
 
 
 # ---------------------------------------------------------------------------
-# Should-tier models (Phase 8 stage 2)
+# Should-tier models
 # ---------------------------------------------------------------------------
 
 class ChecklistItem(models.Model):

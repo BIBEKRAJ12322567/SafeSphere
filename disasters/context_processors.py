@@ -1,6 +1,6 @@
 """Site-wide critical alert banner data (SRS FR-3.5 and FR-13.1).
 
-The SRS says the banner shows the latest active alert; Phase 5 shows the
+The SRS says the banner shows the latest active alert; this implementation shows the
 latest **critical** active alerts, as requested by the team. Dismissed alert
 IDs are kept in the session so the banner stays hidden for that session.
 """
