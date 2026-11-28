@@ -536,3 +536,35 @@ class Phase8TaskWorkflowTests(Phase8TaskBase):
         self.assertTrue(model_admin.list_display)
         self.assertTrue(model_admin.list_filter)
         self.assertTrue(model_admin.search_fields)
+
+
+class Phase8Stage4PermissionTests(Phase8TaskBase):
+    def test_volunteer_group_permissions_are_exact_and_exclude_add_volunteertask(self):
+        volunteer_group = Group.objects.get(name="Volunteer")
+        actual = set(
+            volunteer_group.permissions.values_list("content_type__app_label", "codename")
+        )
+        expected = {
+            ("accounts", "change_profile"),
+            ("reports", "add_emergencyreport"),
+            ("reports", "add_helprequest"),
+            ("reports", "add_hazardreport"),
+            ("reports", "add_damagereport"),
+            ("disasters", "add_safetycheckin"),
+            ("disasters", "add_emergencycontact"),
+            ("disasters", "add_userchecklistprogress"),
+            ("resources", "add_volunteerprofile"),
+            ("resources", "change_volunteerprofile"),
+            ("resources", "change_volunteertask"),
+        }
+        self.assertEqual(actual, expected)
+        self.assertNotIn("add_volunteertask", {codename for _app, codename in actual})
+        self.assertFalse(self.volunteer1.has_perm("resources.add_volunteertask"))
+
+    def test_citizen_opening_my_tasks_is_redirected_with_a_message(self):
+        self.client.force_login(self.citizen)
+        response = self.client.get(reverse("resources:task_list_my"))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("resources:volunteer_register"))
+        followed = self.client.get(response.url, follow=True)
+        self.assertContains(followed, "Register a volunteer profile first.")
