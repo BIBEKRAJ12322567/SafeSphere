@@ -125,7 +125,7 @@ Constraint: one-to-one with `User` implies unique. A `post_save` signal on `User
 **Constraint:** one-to-one with `User`.
 
 ### VolunteerTask (Should)
-`volunteer` FK(VolunteerProfile, CASCADE, related_name="tasks") · `help_request` FK(HelpRequest, CASCADE, related_name="volunteer_tasks") · `status` VolunteerTaskStatus(default=assigned) · `note` TextField(blank=True) · `assigned_at` DateTimeField(auto_now_add=True)
+`volunteer` FK(VolunteerProfile, CASCADE, related_name="tasks") · `help_request` FK(HelpRequest, CASCADE, related_name="volunteer_tasks") · `status` VolunteerTaskStatus(default=assigned) · `assigned_by` FK(User, SET_NULL, null=True, blank=True, related_name="assigned_tasks") **(who assigned it; team addition)** · `assigned_at` DateTimeField(auto_now_add=True) · `updated_at` DateTimeField(auto_now=True)
 **Constraint:** `UniqueConstraint(fields=["volunteer", "help_request"], name="unique_volunteer_help_request")`
 
 ## core

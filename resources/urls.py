@@ -12,4 +12,8 @@ urlpatterns = [
     path("resources/<int:pk>/delete/", views.resource_delete, name="resource_delete"),
     path("volunteers/register/", views.volunteer_register, name="volunteer_register"),
     path("volunteers/tasks/", views.volunteer_task_list, name="volunteer_task_list"),
+    path("volunteers/my-tasks/", views.task_list_my, name="task_list_my"),
+    path("volunteers/tasks/assign/", views.task_assign, name="task_assign"),
+    path("volunteers/tasks/<int:pk>/accept/", views.task_accept, name="task_accept"),
+    path("volunteers/tasks/<int:pk>/complete/", views.task_complete, name="task_complete"),
 ]

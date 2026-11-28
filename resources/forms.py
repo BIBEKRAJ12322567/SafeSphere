@@ -1,6 +1,12 @@
 from django import forms
 
-from .models import Resource, VolunteerProfile
+from django.contrib.auth import get_user_model
+
+from config.choices import HelpRequestStatus
+
+from reports.models import HelpRequest
+
+from .models import Resource, VolunteerProfile, VolunteerTask
 
 
 class ResourceForm(forms.ModelForm):
@@ -28,3 +34,21 @@ class VolunteerProfileForm(forms.ModelForm):
     class Meta:
         model = VolunteerProfile
         fields = ("skills", "availability", "preferred_district", "phone", "bio")
+
+
+class TaskAssignForm(forms.Form):
+    """Admin picks one open request and one or more volunteer profiles."""
+
+    help_request = forms.ModelChoiceField(
+        queryset=HelpRequest.objects.exclude(status=HelpRequestStatus.FULFILLED)
+    )
+    volunteers = forms.ModelMultipleChoiceField(
+        queryset=VolunteerProfile.objects.select_related("user"),
+        label="Volunteers (select one or more)",
+    )
+
+    def clean_volunteers(self):
+        volunteers = self.cleaned_data["volunteers"]
+        if not volunteers:
+            raise forms.ValidationError("Select at least one volunteer.")
+        return volunteers

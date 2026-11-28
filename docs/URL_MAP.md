@@ -78,10 +78,11 @@ Admin-only views below are protected with `@login_required` plus `@permission_re
 | `/resources/<int:pk>/edit/` | `resources:resource_update` | edit resource | A | GET form / POST save, PRG + message |
 | `/resources/<int:pk>/delete/` | `resources:resource_delete` | delete resource | A | GET confirmation / POST delete |
 | `/volunteers/register/` | `resources:volunteer_register` | volunteer profile | V | GET/POST; creates or updates one `VolunteerProfile`; citizens refused |
-| `/volunteers/tasks/` | `resources:volunteer_task_list` | open help requests | V/A | GET; read-only list, no assignment yet |
-| `/volunteers/tasks/<int:pk>/accept/` | `resources:task_accept` | accept task | V | POST; assigned → accepted |
-| `/volunteers/tasks/<int:pk>/complete/` | `resources:task_complete` | complete task | V | POST; accepted → completed |
-| `/volunteers/tasks/assign/` | `resources:task_assign` | assign volunteer | A | GET/POST; creates `VolunteerTask` |
+| `/volunteers/tasks/` | `resources:volunteer_task_list` | open help requests | V/A | GET; read-only, hides location/contact/requester |
+| `/volunteers/my-tasks/` | `resources:task_list_my` | my assigned tasks | V | GET; own tasks only, shows request location and contact phone |
+| `/volunteers/tasks/<int:pk>/accept/` | `resources:task_accept` | accept task | V | POST; assigned → accepted, own task only |
+| `/volunteers/tasks/<int:pk>/complete/` | `resources:task_complete` | complete task | V | POST; accepted → completed, own task only |
+| `/volunteers/tasks/assign/` | `resources:task_assign` | assign volunteers | A | GET form / POST creates one or more `VolunteerTask` rows; duplicates reported, not raised |
 
 ## Error handlers
 

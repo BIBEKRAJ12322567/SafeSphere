@@ -1,7 +1,13 @@
 from django.conf import settings
 from django.db import models
 
-from config.choices import Availability, PUNJAB_DISTRICTS, ResourceAvailability, ResourceType
+from config.choices import (
+    Availability,
+    PUNJAB_DISTRICTS,
+    ResourceAvailability,
+    ResourceType,
+    VolunteerTaskStatus,
+)
 from core.validators import validate_phone_number
 
 
@@ -58,3 +64,40 @@ class VolunteerProfile(models.Model):
 
     def __str__(self):
         return f"Volunteer: {self.user.username}"
+
+
+class VolunteerTask(models.Model):
+    """Admin assignment of a volunteer to a help request (FR-8.3)."""
+
+    volunteer = models.ForeignKey(
+        VolunteerProfile, on_delete=models.CASCADE, related_name="tasks"
+    )
+    help_request = models.ForeignKey(
+        "reports.HelpRequest", on_delete=models.CASCADE, related_name="volunteer_tasks"
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=VolunteerTaskStatus.choices,
+        default=VolunteerTaskStatus.ASSIGNED,
+    )
+    assigned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assigned_tasks",
+    )
+    assigned_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["volunteer", "help_request"],
+                name="unique_volunteer_help_request",
+            )
+        ]
+        ordering = ["-assigned_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.volunteer.user.username} → request #{self.help_request_id} ({self.get_status_display()})"

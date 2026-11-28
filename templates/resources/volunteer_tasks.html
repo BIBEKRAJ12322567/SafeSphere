@@ -6,7 +6,11 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
   <h1 class="h3 mb-0">Open help requests</h1>
-  <a class="btn btn-outline-primary" href="{% url 'resources:volunteer_register' %}">Volunteer profile</a>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-primary" href="{% url 'resources:task_list_my' %}">My tasks</a>
+    {% if perms.resources.add_volunteertask %}<a class="btn btn-outline-success" href="{% url 'resources:task_assign' %}">Assign volunteers</a>{% endif %}
+    <a class="btn btn-outline-primary" href="{% url 'resources:volunteer_register' %}">Volunteer profile</a>
+  </div>
 </div>
 <p class="text-muted small">Read-only list. Task assignment is added in Phase 8.</p>
 
