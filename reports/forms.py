@@ -1,5 +1,7 @@
 from django import forms
 
+from config.choices import DisasterType
+
 from .models import EmergencyReport, HelpRequest
 
 
@@ -10,6 +12,7 @@ class EmergencyReportForm(forms.ModelForm):
         model = EmergencyReport
         fields = (
             "title",
+            "disaster_type",
             "district",
             "location",
             "description",
@@ -24,6 +27,7 @@ class EmergencyReportForm(forms.ModelForm):
 class SOSForm(forms.Form):
     """Short one-click-style form: location plus an optional note."""
 
+    disaster_type = forms.ChoiceField(choices=DisasterType.choices)
     district = forms.ChoiceField(required=False)
     location = forms.CharField(max_length=255)
     description = forms.CharField(

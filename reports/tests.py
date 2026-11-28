@@ -46,6 +46,7 @@ class ReportModelTests(TestCase):
         data = {
             "reporter": self.user,
             "title": "Water entering homes",
+            "disaster_type": DisasterType.FLOOD,
             "description": "Water entering homes",
             "location": "Ward 5",
             "severity": Severity.HIGH,
@@ -147,6 +148,14 @@ class PhotoValidationTests(TestCase):
         with self.assertRaises(ValidationError):
             validate_report_image(upload)
 
+    def test_fake_png_content_is_rejected_not_just_extension(self):
+        """Pillow must verify real image bytes, so a .png name alone is not enough."""
+        upload = SimpleUploadedFile(
+            "fake.png", b"this is definitely not an image", content_type="image/png"
+        )
+        with self.assertRaises(ValidationError):
+            validate_report_image(upload)
+
     def test_file_over_5mb_is_rejected(self):
         upload = SimpleUploadedFile(
             "big.png", one_pixel_png() + b"0" * (5 * 1024 * 1024), content_type="image/png"
@@ -182,6 +191,7 @@ class Phase6Base(TestCase):
     def report_payload(self, **overrides):
         data = {
             "title": "Water in the street",
+            "disaster_type": DisasterType.FLOOD,
             "district": "ludhiana",
             "location": "Ward 5",
             "description": "Water is entering homes.",
@@ -193,6 +203,7 @@ class Phase6Base(TestCase):
 
     def sos_payload(self, **overrides):
         data = {
+            "disaster_type": DisasterType.FIRE,
             "district": "patiala",
             "location": "Main bazaar",
             "description": "Fire",
@@ -218,6 +229,7 @@ class Phase6Base(TestCase):
         data = {
             "reporter": reporter or self.citizen,
             "title": "Existing report",
+            "disaster_type": DisasterType.FLOOD,
             "description": "Description",
             "location": "Ludhiana",
             "severity": Severity.HIGH,
@@ -296,6 +308,32 @@ class Phase6AccessTests(Phase6Base):
         self.client.force_login(self.admin)
         self.assertEqual(self.client.get(url).status_code, 200)
 
+    def test_volunteers_cannot_see_other_users_reports(self):
+        volunteer = User.objects.create_user(username="volunteer", password="SafePass123!")
+        volunteer.groups.add(Group.objects.get(name="Volunteer"))
+        self.assertFalse(volunteer.has_perm("reports.view_emergencyreport"))
+
+        own = self.make_report(reporter=volunteer, title="Volunteer own report")
+        foreign = self.make_report(reporter=self.citizen, title="Citizen secret report")
+        self.client.force_login(volunteer)
+
+        listing = self.client.get(reverse("reports:report_list"))
+        self.assertContains(listing, own.title)
+        self.assertNotContains(listing, foreign.title)
+        self.assertEqual(
+            self.client.get(reverse("reports:report_detail", args=[foreign.pk])).status_code, 404
+        )
+        self.assertEqual(
+            self.client.get(reverse("reports:report_detail", args=[own.pk])).status_code, 200
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("reports:report_status", args=[foreign.pk]),
+                {"status": EmergencyReportStatus.UNDER_REVIEW},
+            ).status_code,
+            403,
+        )
+
 
 class Phase6ReportFormTests(Phase6Base):
     def test_full_report_creation_prg_and_defaults(self):
@@ -309,6 +347,7 @@ class Phase6ReportFormTests(Phase6Base):
         self.assertEqual(report.reporter, self.citizen)
         self.assertEqual(report.status, EmergencyReportStatus.PENDING)
         self.assertEqual(report.contact_phone, "9876543210")
+        self.assertEqual(report.disaster_type, DisasterType.FLOOD)
         self.assertFalse(report.is_sos)
 
     def test_invalid_phone_and_photo_are_rejected(self):
@@ -342,6 +381,7 @@ class Phase6ReportFormTests(Phase6Base):
         report = EmergencyReport.objects.get(is_sos=True)
         self.assertEqual(report.status, EmergencyReportStatus.PENDING)
         self.assertEqual(report.severity, Severity.CRITICAL)
+        self.assertEqual(report.disaster_type, DisasterType.FIRE)
         self.assertTrue(report.title.startswith("SOS"))
         self.assertRedirects(response, reverse("reports:report_detail", args=[report.pk]))
 

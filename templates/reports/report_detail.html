@@ -18,6 +18,7 @@
 <div class="card {% if report.is_sos %}border-danger{% endif %}">
   <div class="card-body">
     <p>{{ report.severity|status_badge }} {{ report.status|status_badge }}</p>
+    <p><strong>Disaster type:</strong> {{ report.get_disaster_type_display }}</p>
     <p><strong>Location:</strong> {{ report.location }}{% if report.district %} · {{ report.get_district_display }}{% endif %}</p>
     <p><strong>Contact:</strong> {{ report.contact_phone|default:"—" }}</p>
     {% if report.disaster %}<p><strong>Disaster:</strong> {{ report.disaster.name }}</p>{% endif %}

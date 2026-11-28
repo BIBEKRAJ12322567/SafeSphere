@@ -114,6 +114,7 @@ def sos_create(request):
             report = EmergencyReport.objects.create(
                 reporter=request.user,
                 title=f"SOS - {data['location']}"[:150],
+                disaster_type=data["disaster_type"],
                 district=data["district"],
                 location=data["location"],
                 description=data["description"] or "SOS",

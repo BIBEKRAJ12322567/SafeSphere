@@ -98,7 +98,7 @@ Constraint: one-to-one with `User` implies unique. A `post_save` signal on `User
 ## reports (Must: 2, Should: 2)
 
 ### EmergencyReport (Must)
-`reporter` FK(User, CASCADE, related_name="emergency_reports") · `title` CharField(150) **(team addition, required)** · `description` TextField · `location` CharField(255) · `district` PUNJAB_DISTRICTS(blank=True) · `severity` Severity · `contact_phone` CharField(15, blank=True, validate_phone_number) **(team addition)** · `disaster` FK(Disaster, SET_NULL, null=True, blank=True) · `is_sos` BooleanField(default=False) · `status` EmergencyReportStatus(default=pending) · `photo` ImageField(upload_to="reports/emergency/", validators=[validate_report_image], blank=True)
+`reporter` FK(User, CASCADE, related_name="emergency_reports") · `title` CharField(150) **(team addition, required)** · `disaster_type` DisasterType(required) **(team addition; existing rows backfilled with `other` in migration `reports.0003`)** · `description` TextField · `location` CharField(255) · `district` PUNJAB_DISTRICTS(blank=True) · `severity` Severity · `contact_phone` CharField(15, blank=True, validate_phone_number) **(team addition)** · `disaster` FK(Disaster, SET_NULL, null=True, blank=True) · `is_sos` BooleanField(default=False) · `status` EmergencyReportStatus(default=pending) · `photo` ImageField(upload_to="reports/emergency/", validators=[validate_report_image], blank=True)
 **Indexes:** (`is_sos`, `-created_at`), (`status`, `-created_at`). Admin ordering puts `is_sos` first.
 
 ### HelpRequest (Must)

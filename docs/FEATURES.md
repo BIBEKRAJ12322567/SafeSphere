@@ -15,8 +15,8 @@ Requirement IDs match the current `docs/SafeSphere_SRS.docx` (the older PDF is s
 | F07 | Critical active-alert banner, dismissible for the session; resolved alerts leave banner/active list | disasters/core | P | 5 | FR-3.5, FR-3.6, FR-13.1 |
 | F08 | Last-visit cookie message | core | P | 9 | FR-13.3 |
 | F09 | Safety guide list (`?q=`, `?type=`, 10/page), detail at `/guides/<slug:slug>/` | disasters | P | 5 | FR-4.1, FR-4.2, FR-4.3 |
-| F10 | Emergency report form (title, description, location, severity, phone, optional photo) | reports | L | 6 | FR-5.1, FR-5.3, FR-5.4, FR-5.8 |
-| F11 | One-click SOS: `is_sos=True`, severity critical, red highlight, SOS-first ordering | reports | L | 6 | FR-5.2, FR-5.7 |
+| F10 | Emergency report form (title, disaster type, district, location, description, severity, phone, optional photo) | reports | L | 6 | FR-5.1, FR-5.3, FR-5.4, FR-5.8 |
+| F11 | One-click SOS: `is_sos=True`, severity critical, SOS-first ordering | reports | L | 6 | FR-5.2, FR-5.7 |
 | F12 | My reports / admin list with workflow `pending → under_review → responding → resolved` | reports | L/A | 6 | FR-5.3, FR-5.5, FR-5.6 |
 | F13 | Help request create, own list, admin filtered/sorted list | reports | L/A | 6 | FR-6.1, FR-6.2, FR-6.5 |
 | F14 | Resource directory with type filter, keyword search and card fields | resources | P/L | 7 | FR-7.1, FR-7.2, FR-7.4, NFR-S4 |
