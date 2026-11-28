@@ -2,93 +2,133 @@
 
 **Prepare. Respond. Recover.**
 
-SafeSphere is a Django web application for community disaster preparedness, emergency response and recovery. It is built for the Indian state of Punjab (district-based location data, `Asia/Kolkata` timezone).
+SafeSphere is a Django 5 web application for community disaster preparedness, response and recovery in Punjab, India. It is the CA3 project for INT253 (Web Development in Python Using Django).
 
-- **Course:** INT253 – Web Development in Python Using Django
-- **Stack:** Python 3.11+, Django 5.x, SQLite, HTML/CSS/Bootstrap 5 (vendored locally), vanilla JavaScript
 - **Requirements source:** [`docs/SafeSphere_SRS.docx`](docs/SafeSphere_SRS.docx) (current SRS) and the team's Final Master Plan v-final (local `Plan.txt`, not committed)
+- **Stack:** Python 3.11+, Django 5.2, SQLite, Bootstrap 5 (vendored), vanilla JavaScript
 - **Repository:** <https://github.com/BIBEKRAJ12322567/SafeSphere>
 
-## Quick start (Windows / PowerShell)
+## Setup — Windows (PowerShell)
 
 ```powershell
+git clone https://github.com/BIBEKRAJ12322567/SafeSphere.git
+cd SafeSphere
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-copy .env.example .env        # then fill in SECRET_KEY and credentials
+copy .env.example .env
+# edit .env: SECRET_KEY, DEBUG=True, ALLOWED_HOSTS, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD
 python manage.py check
-python manage.py migrate
-python manage.py setup_groups
-python manage.py seed_demo_data
-python manage.py runserver
-```
-
-Open <http://127.0.0.1:8000/>.
-
-> `db.sqlite3`, `.env`, `media/` and generated credentials are **never committed**. Each teammate seeds their own local database.
-
-## Environment variables (`.env`)
-
-| Variable | Purpose | Notes |
-| --- | --- | --- |
-| `SECRET_KEY` | Django signing key | Generate a new random value; never commit |
-| `DEBUG` | `True` for development, `False` for the 500-page test / production | Seed admin is **disabled** when `DEBUG=False` |
-| `ALLOWED_HOSTS` | Comma-separated hosts | e.g. `127.0.0.1,localhost` |
-| `TIME_ZONE` | Fixed timezone | `Asia/Kolkata` |
-| `SEED_ADMIN_USERNAME` | Seed admin username | default `safesphere_admin` |
-| `SEED_ADMIN_EMAIL` | Seed admin email | supplied via `.env` only |
-| `SEED_ADMIN_PASSWORD` | Seed admin password | supplied via `.env` only; never in code or git |
-
-Demo Citizen and Volunteer passwords are generated randomly by `seed_demo_data` and printed **once** when the command runs.
-
-## Commands used in the demo
-
-```powershell
-python manage.py check
-python manage.py makemigrations
 python manage.py migrate
 python manage.py setup_groups
 python manage.py seed_demo_data
 python manage.py test
 python manage.py runserver
-python manage.py runserver --insecure   # with DEBUG=False, to test the custom 500 page
 ```
+
+Open <http://127.0.0.1:8000/>.
+
+## Setup — Linux / macOS
+
+```sh
+git clone https://github.com/BIBEKRAJ12322567/SafeSphere.git
+cd SafeSphere
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+# edit .env with your own SECRET_KEY and SEED_ADMIN_* values
+python manage.py check
+python manage.py migrate
+python manage.py setup_groups
+python manage.py seed_demo_data
+python manage.py test
+python manage.py runserver
+```
+
+`db.sqlite3`, `.env`, `media/` and generated credentials are **never committed**. Each teammate seeds a local database.
+
+## Environment variables
+
+| Variable | Purpose |
+| --- | --- |
+| `SECRET_KEY` | Django signing key — generate a new one locally |
+| `DEBUG` | `True` for development; `seed_demo_data` refuses to run when `False` |
+| `ALLOWED_HOSTS` | e.g. `127.0.0.1,localhost` |
+| `TIME_ZONE` | `Asia/Kolkata` |
+| `SEED_ADMIN_USERNAME` / `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Admin account created by the seed command (`.env` only) |
+
+Demo Citizen and Volunteer passwords are **random, printed once** by `seed_demo_data`, and never stored in plain text. All seeded records are marked `[SAMPLE]`.
+
+## Everyday commands
+
+```sh
+python manage.py check
+python manage.py makemigrations          # then migrate
+python manage.py migrate
+python manage.py setup_groups           # safe to re-run; removes stale permissions
+python manage.py seed_demo_data         # DEBUG=True only; idempotent
+python manage.py test
+python manage.py runserver
+python manage.py runserver --insecure   # with DEBUG=False to test the 500 page
+```
+
+## Git and branch workflow
+
+`main` holds integrated work. Feature branches are created from `main`, committed per phase, then merged back in the order **accounts → dashboards/reports → disasters → resources → polish → final**:
+
+- `feature/accounts` — Profile, Groups, auth
+- `feature/dashboard` — ORM dashboard and query-free 500 page
+- `feature/disasters` — Must/Should-tier disasters, alerts, guides, check-in, contacts, checklist, recovery
+- `feature/reports` — reports, SOS, help requests, hazard and damage reports
+- `feature/resources` — resource directory, volunteer registration, tasks
+- `feature/polish` — cookie, 360 px UI, debugging note
+- `fix/contact-permissions` — Admin-only contact/content permissions
+- `feature/final` — seed command, README, viva notes
+
+```sh
+git checkout -b feature/<name> main
+# work, check, test, commit
+git checkout main
+git merge --no-ff feature/<name>
+git push origin --all
+```
+
+Connect a fresh remote with:
+
+```sh
+git remote add origin https://github.com/BIBEKRAJ12322567/SafeSphere.git
+git push -u origin main
+```
+
+## Ten-minute demo script (all six INT253 units)
+
+| Time | What to show | Unit |
+| --- | --- | --- |
+| 0:00–1:00 | `manage.py`, `config/`, five apps; run `check` and `test` | I — structure and commands |
+| 1:00–2:00 | `/alerts/1/`, `/alerts/99999/` (custom 404), `/alerts/?status=resolved&disaster_type=flood` | II — URL params, GET, 404 |
+| 2:00–3:00 | `base.html` inheritance, badge filter, Debug Toolbar, green tests | III — templates, DTL, ORM, debugging |
+| 3:00–4:00 | Submit an invalid then valid report; show CSRF token, field errors, PRG message | IV — forms and CSRF |
+| 4:00–5:00 | `manage.py shell` FK query, migrations, `/admin/`, `setup_groups` twice | V — ORM, migrations, admin, groups |
+| 5:00–6:00 | Anonymous `/dashboard/` redirect, alert banner dismiss, preferred district, last-visit cookie, permissions | VI — sessions, cookies, access control |
+| 6:00–7:00 | Dashboard counts, SOS first and red; recent alerts/reports | Integration |
+| 7:00–8:00 | Submit help request; as Admin assign a volunteer; as Volunteer accept and complete | Integration |
+| 8:00–9:00 | Checklist ticks, "I'm Safe" check-in, contacts, recovery updates | Integration |
+| 9:00–10:00 | Admin changes statuses; show `git log --oneline --graph` and the safety notice | Wrap-up |
 
 ## Documentation
 
 | Document | Contents |
 | --- | --- |
-| `docs/PROJECT_CONTEXT.md` | Product context, frozen decisions, SRS deviations |
-| `docs/FEATURES.md` | Must / Should / Could features and requirement IDs |
-| `docs/DATABASE_SCHEMA.md` | All 16 models, fields, constraints and choices |
-| `docs/URL_MAP.md` | Frozen URL patterns, names and access rules |
-| `docs/TEAM_TASKS.md` | 3-member split, branches and merge order |
-| `docs/SYLLABUS_CHECKLIST.md` | Unit I–VI demos mapped to code |
-| `docs/SafeSphere_SRS.docx` | Current source SRS |
-
-## Git and branches
-
-Foundation lives on `main`. Feature work uses four app branches:
-
-```
-feature/accounts     (Member 1)
-feature/disasters    (Member 2)
-feature/resources    (Member 2)
-feature/reports      (Member 3)
-```
-
-Merge order: `accounts` → `disasters` → `reports` → `resources` → `core`/main integration.
-
-To connect a GitHub remote (created by the `core` owner):
-
-```powershell
-git remote add origin https://github.com/BIBEKRAJ12322567/SafeSphere.git
-git push -u origin main
-```
-
-## Dates, times and formatting
-
-Use **explicit template filters** for display: `{{ value|date:"d-m-Y" }}` and `{{ value|time:"h:i A" }}`. Do not add currency or Indian-digit-grouping filters. `USE_TZ=True` with `TIME_ZONE="Asia/Kolkata"`.
+| `docs/SafeSphere_SRS.docx` | Source requirements |
+| `docs/PROJECT_CONTEXT.md` | Product context and frozen decisions |
+| `docs/FEATURES.md` | Must/Should/Could features with SRS IDs |
+| `docs/DATABASE_SCHEMA.md` | Models, fields, constraints |
+| `docs/URL_MAP.md` | Frozen URLs and access rules |
+| `docs/TEAM_TASKS.md` | Team split and merge order |
+| `docs/SYLLABUS_CHECKLIST.md` | Unit-by-unit demo steps |
+| `docs/DEBUGGING_NOTE.md` | Real bugs found and DEBUG=False walkthrough |
+| `docs/VIVA_NOTES.md` | Plain-language app notes and viva answers |
 
 ## Safety notice
 
