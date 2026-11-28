@@ -2,13 +2,20 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
-from config.choices import PUNJAB_DISTRICTS, HelpRequestStatus, ResourceType
+from config.choices import (
+    PUNJAB_DISTRICTS,
+    HelpRequestStatus,
+    ResourceType,
+    VolunteerTaskStatus,
+)
 from reports.models import HelpRequest
 
-from .forms import ResourceForm, VolunteerProfileForm
-from .models import Resource, VolunteerProfile
+from .forms import ResourceForm, TaskAssignForm, VolunteerProfileForm
+from .models import Resource, VolunteerProfile, VolunteerTask
 
 
 def _page(request, queryset):
@@ -158,3 +165,91 @@ def volunteer_task_list(request):
         "resources/volunteer_tasks.html",
         {"page_obj": page_obj, "requests": page_obj.object_list},
     )
+
+
+@login_required
+@permission_required("resources.add_volunteertask", raise_exception=True)
+def task_assign(request):
+    """Admin assigns one or more volunteers to a single open help request."""
+    if request.method == "POST":
+        form = TaskAssignForm(request.POST)
+        if form.is_valid():
+            help_request = form.cleaned_data["help_request"]
+            created, duplicates = 0, 0
+            for volunteer in form.cleaned_data["volunteers"]:
+                task, was_created = VolunteerTask.objects.get_or_create(
+                    volunteer=volunteer,
+                    help_request=help_request,
+                    defaults={"assigned_by": request.user},
+                )
+                if was_created:
+                    created += 1
+                else:
+                    duplicates += 1
+            if created:
+                messages.success(request, f"Assigned {created} volunteer(s) to request #{help_request.pk}.")
+            if duplicates:
+                messages.info(request, f"{duplicates} volunteer(s) were already assigned to this request.")
+            return redirect("reports:help_detail", pk=help_request.pk)
+    else:
+        form = TaskAssignForm()
+    return render(request, "resources/task_assign.html", {"form": form})
+
+
+@login_required
+def task_list_my(request):
+    """A volunteer sees only their own tasks, including request contact details."""
+    profile = VolunteerProfile.objects.filter(user=request.user).first()
+    if profile is None:
+        messages.error(request, "Register a volunteer profile first.")
+        return redirect("resources:volunteer_register")
+
+    page_obj = _page(
+        request,
+        VolunteerTask.objects.filter(volunteer=profile).select_related(
+            "help_request", "help_request__requester"
+        ),
+    )
+    return render(
+        request,
+        "resources/task_list_my.html",
+        {"page_obj": page_obj, "tasks": page_obj.object_list},
+    )
+
+
+def _own_task_or_404(request, pk):
+    """Ownership check returns 404 so other users cannot learn task ids."""
+    task = get_object_or_404(
+        VolunteerTask.objects.select_related("volunteer", "help_request"), pk=pk
+    )
+    if task.volunteer.user_id != request.user.pk:
+        raise Http404("No task matches this id for this user.")
+    return task
+
+
+@login_required
+@require_POST
+def task_accept(request, pk):
+    """Assigned volunteer accepts their own task: assigned → accepted only."""
+    task = _own_task_or_404(request, pk)
+    if task.status != VolunteerTaskStatus.ASSIGNED:
+        messages.error(request, "Only an assigned task can be accepted.")
+    else:
+        task.status = VolunteerTaskStatus.ACCEPTED
+        task.save(update_fields=["status", "updated_at"])
+        messages.success(request, "Task accepted.")
+    return redirect("resources:task_list_my")
+
+
+@login_required
+@require_POST
+def task_complete(request, pk):
+    """Assigned volunteer completes their own task: accepted → completed only."""
+    task = _own_task_or_404(request, pk)
+    if task.status != VolunteerTaskStatus.ACCEPTED:
+        messages.error(request, "Only an accepted task can be completed.")
+    else:
+        task.status = VolunteerTaskStatus.COMPLETED
+        task.save(update_fields=["status", "updated_at"])
+        messages.success(request, "Task completed.")
+    return redirect("resources:task_list_my")

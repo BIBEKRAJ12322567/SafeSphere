@@ -16,11 +16,12 @@ from config.choices import (
     ResourceAvailability,
     ResourceType,
     Severity,
+    VolunteerTaskStatus,
 )
 from disasters.models import Alert, Disaster
 from reports.models import HelpRequest
 
-from .models import Resource, VolunteerProfile
+from .models import Resource, VolunteerProfile, VolunteerTask
 
 User = get_user_model()
 
@@ -385,3 +386,153 @@ class Phase7VolunteerTests(Phase7Base):
         self.assertContains(page, "Medical")
         self.assertContains(page, "Patiala")
         self.assertContains(page, "3 people")
+
+
+class Phase8TaskBase(TestCase):
+    def setUp(self):
+        self.client.raise_request_exception = False
+        self.citizen = User.objects.create_user(username="requester", password="SafePass123!")
+        self.admin = User.objects.create_user(
+            username="staffadmin", password="SafePass123!", is_staff=True
+        )
+        self.volunteer1 = User.objects.create_user(username="helper1", password="SafePass123!")
+        self.volunteer2 = User.objects.create_user(username="helper2", password="SafePass123!")
+        call_command("setup_groups", verbosity=0)
+        self.admin.groups.add(Group.objects.get(name="Admin"))
+        for user in (self.volunteer1, self.volunteer2):
+            user.groups.add(Group.objects.get(name="Volunteer"))
+        self.profile1 = VolunteerProfile.objects.create(user=self.volunteer1, skills="First aid")
+        self.profile2 = VolunteerProfile.objects.create(user=self.volunteer2, skills="Rescue")
+
+    def make_help(self, description="Need food", **overrides):
+        data = {
+            "requester": self.citizen,
+            "category": HelpCategory.FOOD,
+            "description": description,
+            "location": "Secret Lane 42",
+            "district": "patiala",
+            "people_affected": 3,
+            "severity": Severity.HIGH,
+            "contact_phone": "+919876543210",
+            "status": HelpRequestStatus.PENDING,
+        }
+        data.update(overrides)
+        return HelpRequest.objects.create(**data)
+
+    def assign_payload(self, help_request, profiles):
+        return {
+            "help_request": help_request.pk,
+            "volunteers": [profile.pk for profile in profiles],
+        }
+
+
+class Phase8AssignmentTests(Phase8TaskBase):
+    def test_admin_only_assignment_duplicate_and_multiple_volunteers(self):
+        help_request = self.make_help()
+        url = reverse("resources:task_assign")
+        self.client.force_login(self.citizen)
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        response = self.client.post(
+            url, self.assign_payload(help_request, [self.profile1, self.profile2]), follow=True
+        )
+        self.assertContains(response, "Assigned 2")
+        self.assertEqual(VolunteerTask.objects.filter(help_request=help_request).count(), 2)
+
+        duplicate = self.client.post(
+            url, self.assign_payload(help_request, [self.profile1]), follow=True
+        )
+        self.assertContains(duplicate, "already assigned")
+        self.assertEqual(VolunteerTask.objects.filter(help_request=help_request).count(), 2)
+        task = VolunteerTask.objects.get(volunteer=self.profile1, help_request=help_request)
+        self.assertEqual(task.assigned_by, self.admin)
+        self.assertEqual(task.status, VolunteerTaskStatus.ASSIGNED)
+
+    def test_duplicate_constraint_enforced_by_database(self):
+        help_request = self.make_help()
+        VolunteerTask.objects.create(
+            volunteer=self.profile1, help_request=help_request, assigned_by=self.admin
+        )
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                VolunteerTask.objects.create(
+                    volunteer=self.profile1, help_request=help_request, assigned_by=self.admin
+                )
+
+    def test_assigned_volunteers_shown_on_help_request_detail(self):
+        help_request = self.make_help()
+        VolunteerTask.objects.create(volunteer=self.profile1, help_request=help_request)
+        VolunteerTask.objects.create(volunteer=self.profile2, help_request=help_request)
+        self.client.force_login(self.citizen)
+        page = self.client.get(reverse("reports:help_detail", args=[help_request.pk]))
+        self.assertContains(page, "helper1")
+        self.assertContains(page, "helper2")
+
+
+class Phase8TaskWorkflowTests(Phase8TaskBase):
+    def setUp(self):
+        super().setUp()
+        self.help_request = self.make_help()
+        self.task = VolunteerTask.objects.create(
+            volunteer=self.profile1, help_request=self.help_request, assigned_by=self.admin
+        )
+
+    def test_my_tasks_visibility_and_open_list_hides_private_fields(self):
+        self.client.force_login(self.volunteer1)
+        mine = self.client.get(reverse("resources:task_list_my"))
+        self.assertContains(mine, "Secret Lane 42")
+        self.assertContains(mine, "+919876543210")
+
+        open_list = self.client.get(reverse("resources:volunteer_task_list"))
+        self.assertNotContains(open_list, "Secret Lane 42")
+        self.assertNotContains(open_list, "+919876543210")
+
+        self.client.force_login(self.volunteer2)
+        other = self.client.get(reverse("resources:task_list_my"))
+        self.assertNotContains(other, "Secret Lane 42")
+        self.assertNotContains(other, "+919876543210")
+
+    def test_other_volunteer_and_citizen_cannot_update_task(self):
+        accept_url = reverse("resources:task_accept", args=[self.task.pk])
+        complete_url = reverse("resources:task_complete", args=[self.task.pk])
+        for user in (self.volunteer2, self.citizen):
+            self.client.force_login(user)
+            self.assertEqual(self.client.post(accept_url).status_code, 404)
+            self.assertEqual(self.client.post(complete_url).status_code, 404)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, VolunteerTaskStatus.ASSIGNED)
+
+        self.client.force_login(self.volunteer1)
+        self.assertEqual(self.client.get(accept_url).status_code, 405)
+
+    def test_forward_only_accept_and_complete_do_not_change_help_status(self):
+        accept_url = reverse("resources:task_accept", args=[self.task.pk])
+        complete_url = reverse("resources:task_complete", args=[self.task.pk])
+        self.client.force_login(self.volunteer1)
+
+        self.client.post(complete_url)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, VolunteerTaskStatus.ASSIGNED)
+
+        self.client.post(accept_url)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, VolunteerTaskStatus.ACCEPTED)
+        self.client.post(accept_url)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, VolunteerTaskStatus.ACCEPTED)
+
+        self.client.post(complete_url)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, VolunteerTaskStatus.COMPLETED)
+
+        self.help_request.refresh_from_db()
+        self.assertEqual(self.help_request.status, HelpRequestStatus.PENDING)
+
+    def test_volunteer_task_admin_registration(self):
+        self.assertTrue(admin.site.is_registered(VolunteerTask))
+        model_admin = admin.site._registry[VolunteerTask]
+        self.assertTrue(model_admin.list_display)
+        self.assertTrue(model_admin.list_filter)
+        self.assertTrue(model_admin.search_fields)
