@@ -523,6 +523,31 @@ class Phase8ContactTests(Phase8ShouldBase):
                 self.client.get(reverse(f"disasters:{name}", args=args)).status_code, 403
             )
 
+    def test_citizen_and_volunteer_get_403_on_contact_create_update_delete(self):
+        User = get_user_model()
+        contact = EmergencyContact.objects.create(
+            user=self.admin, name="Police", phone="9876543210", category=ContactCategory.POLICE
+        )
+        volunteer = User.objects.create_user(username="helper", password="SafePass123!")
+        volunteer.groups.add(Group.objects.get(name="Volunteer"))
+
+        create_url = reverse("disasters:contact_create")
+        update_url = reverse("disasters:contact_update", args=[contact.pk])
+        delete_url = reverse("disasters:contact_delete", args=[contact.pk])
+        for user in (self.citizen, volunteer):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(create_url).status_code, 403)
+            self.assertEqual(
+                self.client.post(create_url, self.contact_payload()).status_code, 403
+            )
+            self.assertEqual(self.client.get(update_url).status_code, 403)
+            self.assertEqual(
+                self.client.post(update_url, self.contact_payload()).status_code, 403
+            )
+            self.assertEqual(self.client.get(delete_url).status_code, 403)
+            self.assertEqual(self.client.post(delete_url).status_code, 403)
+        self.assertTrue(EmergencyContact.objects.filter(pk=contact.pk).exists())
+
 
 class Phase8CheckInTests(Phase8ShouldBase):
     def test_login_required_and_no_active_disaster(self):

@@ -551,14 +551,13 @@ class Phase8Stage4PermissionTests(Phase8TaskBase):
             ("reports", "add_hazardreport"),
             ("reports", "add_damagereport"),
             ("disasters", "add_safetycheckin"),
-            ("disasters", "add_emergencycontact"),
             ("disasters", "add_userchecklistprogress"),
             ("resources", "add_volunteerprofile"),
             ("resources", "change_volunteerprofile"),
-            ("resources", "change_volunteertask"),
         }
         self.assertEqual(actual, expected)
         self.assertNotIn("add_volunteertask", {codename for _app, codename in actual})
+        self.assertNotIn("change_volunteertask", {codename for _app, codename in actual})
         self.assertFalse(self.volunteer1.has_perm("resources.add_volunteertask"))
 
     def test_citizen_opening_my_tasks_is_redirected_with_a_message(self):
