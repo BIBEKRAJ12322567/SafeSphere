@@ -1,7 +1,19 @@
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
-from config.choices import STATUS_BADGE_CLASSES
+from config.choices import (
+    STATUS_BADGE_CLASSES,
+    AlertStatus,
+    DisasterType,
+    EmergencyReportStatus,
+    HelpCategory,
+    HelpRequestStatus,
+    Severity,
+)
+from disasters.models import Alert
 from core.templatetags.status_badges import badge_class, badge_label, status_badge
 
 
@@ -16,6 +28,20 @@ class HomePageTests(TestCase):
         response = self.client.get("/this-page-does-not-exist/")
         self.assertEqual(response.status_code, 404)
         self.assertTemplateUsed(response, "404.html")
+
+
+class ErrorHandlerTests(TestCase):
+    def test_500_handler_runs_no_database_queries(self):
+        from django.test import RequestFactory
+
+        from core.views import error_500
+
+        request = RequestFactory().get("/boom/")
+        with self.assertNumQueries(0):
+            response = error_500(request)
+        self.assertEqual(response.status_code, 500)
+        self.assertIn(b"Back to homepage", response.content)
+        self.assertIn(b'href="/"', response.content)
 
 
 class DashboardTests(TestCase):
@@ -91,6 +117,155 @@ class BadgeFilterTests(SimpleTestCase):
         )
         values = {value for enum in choices for value, _label in enum.choices}
         self.assertTrue(values.issubset(STATUS_BADGE_CLASSES.keys()))
+
+
+class Phase8DashboardTests(TestCase):
+    def setUp(self):
+        self.client.raise_request_exception = False
+        User = get_user_model()
+        self.citizen = User.objects.create_user(username="citizen", password="SafePass123!")
+        self.other = User.objects.create_user(username="other", password="SafePass123!")
+        self.volunteer = User.objects.create_user(username="helper", password="SafePass123!")
+        self.admin = User.objects.create_user(
+            username="staffadmin", password="SafePass123!", is_staff=True
+        )
+        call_command("setup_groups", verbosity=0)
+        self.volunteer.groups.add(Group.objects.get(name="Volunteer"))
+        self.admin.groups.add(Group.objects.get(name="Admin"))
+
+    def make_alert(self, title, status=AlertStatus.ACTIVE, severity=Severity.HIGH):
+        return Alert.objects.create(
+            disaster=self.disaster(), title=title, message="m",
+            instructions="i", severity=severity, status=status,
+        )
+
+    def disaster(self):
+        from disasters.models import Disaster
+
+        obj, _created = Disaster.objects.get_or_create(
+            name="Flood", defaults={"disaster_type": DisasterType.FLOOD, "district": "ludhiana"}
+        )
+        return obj
+
+    def make_report(self, reporter, title, is_sos=False, status=EmergencyReportStatus.PENDING):
+        from reports.models import EmergencyReport
+
+        return EmergencyReport.objects.create(
+            reporter=reporter, title=title, description="d", location="Ludhiana",
+            disaster_type=DisasterType.FLOOD, severity=Severity.CRITICAL if is_sos else Severity.HIGH,
+            is_sos=is_sos, status=status,
+        )
+
+    def make_help(self, requester, description, status=HelpRequestStatus.PENDING, category=HelpCategory.FOOD):
+        from reports.models import HelpRequest
+
+        return HelpRequest.objects.create(
+            requester=requester, category=category, description=description,
+            location="Patiala", district="patiala", severity=Severity.MEDIUM, status=status,
+        )
+
+    def test_zero_state_shows_zero_counts_and_empty_messages(self):
+        self.client.force_login(self.citizen)
+        response = self.client.get(reverse("core:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        counts = response.context["counts"]
+        self.assertEqual(
+            [counts[k] for k in ("active_alerts", "total_reports", "sos_reports", "volunteers", "open_help")],
+            [0, 0, 0, 0, 0],
+        )
+        self.assertContains(response, "No records yet")
+
+    def test_counts_match_created_data_from_orm(self):
+        from resources.models import VolunteerProfile
+
+        self.make_alert("Active alert")
+        self.make_alert("Resolved alert", status=AlertStatus.RESOLVED)
+        self.make_report(self.citizen, "Report one")
+        self.make_report(self.other, "SOS report", is_sos=True)
+        VolunteerProfile.objects.create(user=self.volunteer, skills="First aid")
+        self.make_help(self.citizen, "Open request")
+        self.make_help(self.other, "Closed request", status=HelpRequestStatus.FULFILLED)
+
+        self.client.force_login(self.citizen)
+        counts = self.client.get(reverse("core:dashboard")).context["counts"]
+        self.assertEqual(counts["active_alerts"], 1)
+        self.assertEqual(counts["total_reports"], 2)
+        self.assertEqual(counts["sos_reports"], 1)
+        self.assertEqual(counts["volunteers"], 1)
+        self.assertEqual(counts["open_help"], 1)
+
+        home_counts = self.client.get(reverse("core:home")).context["counts"]
+        self.assertEqual(home_counts, counts)
+
+    def test_citizen_cannot_see_other_users_data_on_dashboard(self):
+        self.make_report(self.citizen, "MY_REPORT_TITLE")
+        self.make_report(self.other, "OTHER_REPORT_TITLE")
+        self.make_help(self.citizen, "MY_REQUEST_TITLE", category=HelpCategory.WATER)
+        self.make_help(self.other, "OTHER_REQUEST_TITLE", category=HelpCategory.FOOD)
+
+        self.client.force_login(self.citizen)
+        response = self.client.get(reverse("core:dashboard"))
+        self.assertContains(response, "MY_REPORT_TITLE")
+        self.assertContains(response, "Water help")
+        self.assertNotContains(response, "OTHER_REPORT_TITLE")
+        self.assertNotContains(response, "Food help")
+        titles = [r.title for r in response.context["recent_reports"]]
+        self.assertEqual(titles, ["MY_REPORT_TITLE"])
+        own_help = [h.description for h in response.context["own_requests"]]
+        self.assertEqual(own_help, ["MY_REQUEST_TITLE"])
+
+    def test_role_specific_content(self):
+        self.make_report(self.volunteer, "VOLUNTEER_OWN_REPORT")
+        self.make_help(self.volunteer, "VOLUNTEER_OWN_REQUEST")
+        self.make_report(self.citizen, "ADMIN_SEES_THIS_PENDING")
+        self.make_report(self.other, "ADMIN_SEES_THIS_SOS", is_sos=True)
+        self.make_report(self.other, "OTHER_USER_SECRET_REPORT")
+
+        self.client.force_login(self.volunteer)
+        volunteer_page = self.client.get(reverse("core:dashboard"))
+        self.assertContains(volunteer_page, "VOLUNTEER_OWN_REPORT")
+        self.assertContains(volunteer_page, 'href="/volunteers/tasks/"')
+        self.assertNotContains(volunteer_page, "Pending reports (all users)")
+
+        self.client.force_login(self.citizen)
+        citizen_page = self.client.get(reverse("core:dashboard"))
+        self.assertNotContains(citizen_page, 'href="/volunteers/tasks/"')
+        self.assertNotContains(citizen_page, "OTHER_USER_SECRET_REPORT")
+
+        self.client.force_login(self.admin)
+        admin_page = self.client.get(reverse("core:dashboard"))
+        self.assertContains(admin_page, "Pending reports (all users)")
+        self.assertContains(admin_page, "Pending help requests (all users)")
+        pending_titles = [r.title for r in admin_page.context["pending_reports"]]
+        self.assertEqual(pending_titles[0], "ADMIN_SEES_THIS_SOS")
+        self.assertIn("ADMIN_SEES_THIS_PENDING", pending_titles)
+        self.assertIn("OTHER_USER_SECRET_REPORT", pending_titles)
+
+    def test_home_shows_counts_only_not_personal_data(self):
+        self.make_report(self.citizen, "PRIVATE_REPORT_TITLE")
+        response = self.client.get(reverse("core:home"))
+        self.assertNotContains(response, "PRIVATE_REPORT_TITLE")
+        self.assertNotContains(response, self.citizen.username)
+        self.assertContains(response, "Emergency reports")
+
+    def test_all_existing_models_are_registered_with_admin_options(self):
+        from django.contrib import admin
+
+        from accounts.models import Profile
+        from disasters.models import Alert, Disaster, SafetyGuide
+        from reports.models import EmergencyReport, HelpRequest
+        from resources.models import Resource, VolunteerProfile
+
+        models = (
+            Profile, Disaster, Alert, SafetyGuide,
+            EmergencyReport, HelpRequest, Resource, VolunteerProfile,
+        )
+        for model in models:
+            self.assertTrue(admin.site.is_registered(model), model.__name__)
+            model_admin = admin.site._registry[model]
+            self.assertTrue(model_admin.list_display, model.__name__)
+            self.assertTrue(model_admin.list_filter, model.__name__)
+            self.assertTrue(model_admin.search_fields, model.__name__)
 
 
 class PhoneValidatorTests(SimpleTestCase):

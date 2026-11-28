@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% load status_badges %}
 
 {% block title %}Home | {{ site_name }}{% endblock %}
 
@@ -9,43 +8,37 @@
     <h1 class="display-5 fw-bold">{{ site_name }}</h1>
     <p class="col-md-8 fs-4">{{ site_tagline }}</p>
     <p class="lead">Prepare for disasters, respond quickly, and recover together.</p>
-    <a class="btn btn-primary btn-lg" href="/alerts/" role="button">View active alerts</a>
-    <a class="btn btn-outline-primary btn-lg" href="/guides/" role="button">Safety guides</a>
+    <a class="btn btn-primary btn-lg" href="{% url 'disasters:alert_list' %}">View active alerts</a>
+    <a class="btn btn-outline-primary btn-lg" href="{% url 'disasters:guide_list' %}">Safety guides</a>
   </div>
 </div>
 
 <h2 class="h4 mb-3">Current status</h2>
 <div class="row g-3 mb-4">
-  <div class="col-6 col-lg-3">
-    <div class="card dashboard-card text-center h-100"><div class="card-body">
-      <h3 class="display-6 mb-1">—</h3><p class="text-muted mb-0">Active alerts</p>
-    </div></div>
-  </div>
-  <div class="col-6 col-lg-3">
-    <div class="card dashboard-card text-center h-100"><div class="card-body">
-      <h3 class="display-6 mb-1">—</h3><p class="text-muted mb-0">Emergency reports</p>
-    </div></div>
-  </div>
-  <div class="col-6 col-lg-3">
-    <div class="card dashboard-card text-center h-100"><div class="card-body">
-      <h3 class="display-6 mb-1">—</h3><p class="text-muted mb-0">Volunteers</p>
-    </div></div>
-  </div>
-  <div class="col-6 col-lg-3">
-    <div class="card dashboard-card text-center h-100"><div class="card-body">
-      <h3 class="display-6 mb-1">—</h3><p class="text-muted mb-0">Open help requests</p>
-    </div></div>
-  </div>
+  <div class="col-6 col-lg-3"><div class="card dashboard-card text-center h-100"><div class="card-body">
+    <h3 class="display-6 mb-1">{{ counts.active_alerts }}</h3><p class="text-muted mb-0">Active alerts</p>
+  </div></div></div>
+  <div class="col-6 col-lg-3"><div class="card dashboard-card text-center h-100"><div class="card-body">
+    <h3 class="display-6 mb-1">{{ counts.total_reports }}</h3><p class="text-muted mb-0">Emergency reports</p>
+  </div></div></div>
+  <div class="col-6 col-lg-3"><div class="card dashboard-card border-danger text-center h-100"><div class="card-body">
+    <h3 class="display-6 mb-1 text-danger">{{ counts.sos_reports }}</h3><p class="text-muted mb-0">SOS reports</p>
+  </div></div></div>
+  <div class="col-6 col-lg-3"><div class="card dashboard-card text-center h-100"><div class="card-body">
+    <h3 class="display-6 mb-1">{{ counts.volunteers }}</h3><p class="text-muted mb-0">Volunteers</p>
+  </div></div></div>
+  <div class="col-6 col-lg-3"><div class="card dashboard-card text-center h-100"><div class="card-body">
+    <h3 class="display-6 mb-1">{{ counts.open_help }}</h3><p class="text-muted mb-0">Open help requests</p>
+  </div></div></div>
 </div>
-<p class="text-muted small">Live ORM-backed counts are added in Phase 8. Nothing on this page is hard-coded in the final build.</p>
+<p class="text-muted small">All figures are calculated live from the database with ORM queries. No personal data is shown here.</p>
 
 <h2 class="h4 mb-3">Quick links</h2>
 <div class="list-group">
-  <a class="list-group-item list-group-item-action" href="/reports/new/">Report an emergency</a>
-  <a class="list-group-item list-group-item-action" href="/help/new/">Ask for help</a>
-  <a class="list-group-item list-group-item-action" href="/resources/">Find shelter, food or medical help</a>
-  <a class="list-group-item list-group-item-action" href="/volunteers/register/">Become a volunteer</a>
+  <a class="list-group-item list-group-item-action" href="{% url 'reports:report_create' %}">Report an emergency</a>
+  <a class="list-group-item list-group-item-action" href="{% url 'reports:sos_create' %}">Send SOS</a>
+  <a class="list-group-item list-group-item-action" href="{% url 'reports:help_create' %}">Ask for help</a>
+  <a class="list-group-item list-group-item-action" href="{% url 'resources:resource_list' %}">Find shelter, food or medical help</a>
+  <a class="list-group-item list-group-item-action" href="{% url 'resources:volunteer_register' %}">Become a volunteer</a>
 </div>
-
-<p class="mt-4 small">Sample status badge: {{ "in_progress"|status_badge }}</p>
 {% endblock %}

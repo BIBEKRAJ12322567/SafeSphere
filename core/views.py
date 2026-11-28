@@ -1,16 +1,20 @@
 from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse
 from django.shortcuts import render
+from django.template.loader import render_to_string
+
+from .dashboard import dashboard_context, site_counts
 
 
 def home(request):
-    """Public landing page. Real dashboard statistics are added in Phase 8."""
-    return render(request, "home.html")
+    """Public landing page with site-wide ORM counts only (no personal data)."""
+    return render(request, "home.html", {"counts": site_counts()})
 
 
 @login_required
 def dashboard(request):
-    """Protected dashboard shell. Cards become ORM-backed in Phase 8."""
-    return render(request, "dashboard.html")
+    """Protected, role-aware dashboard driven entirely by ORM queries."""
+    return render(request, "dashboard.html", dashboard_context(request.user))
 
 
 def error_404(request, exception):
@@ -22,4 +26,5 @@ def error_403(request, exception):
 
 
 def error_500(request):
-    return render(request, "500.html", status=500)
+    """FR-14.3: standalone template, no request context processors, no DB queries."""
+    return HttpResponse(render_to_string("500.html"), status=500)

@@ -9,43 +9,131 @@
     <h1 class="h3 mb-1">Dashboard</h1>
     <p class="text-muted mb-0">Welcome back, {{ user.username }}.</p>
   </div>
-  <a class="btn btn-danger fw-bold sos-button" href="/reports/sos/" role="button">Send SOS</a>
+  <a class="btn btn-danger fw-bold sos-button" href="{% url 'reports:sos_create' %}">Send SOS</a>
+</div>
+
+<h2 class="h5 mb-3">Live statistics</h2>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><div class="card dashboard-card text-center h-100"><div class="card-body">
+    <h3 class="display-6 mb-1">{{ counts.active_alerts }}</h3><p class="text-muted mb-0">Active alerts</p>
+    <a class="small" href="{% url 'disasters:alert_list' %}">View alerts</a>
+  </div></div></div>
+  <div class="col-6 col-lg-3"><div class="card dashboard-card text-center h-100"><div class="card-body">
+    <h3 class="display-6 mb-1">{{ counts.total_reports }}</h3><p class="text-muted mb-0">Emergency reports</p>
+    <a class="small" href="{% url 'reports:report_list' %}">View reports</a>
+  </div></div></div>
+  <div class="col-6 col-lg-3"><div class="card dashboard-card border-danger text-center h-100"><div class="card-body">
+    <h3 class="display-6 mb-1 text-danger">{{ counts.sos_reports }}</h3><p class="text-muted mb-0">SOS reports</p>
+    <a class="small" href="{% url 'reports:report_list' %}">View SOS reports</a>
+  </div></div></div>
+  <div class="col-6 col-lg-3"><div class="card dashboard-card text-center h-100"><div class="card-body">
+    <h3 class="display-6 mb-1">{{ counts.volunteers }}</h3><p class="text-muted mb-0">Volunteers</p>
+    <a class="small" href="{% url 'resources:resource_list' %}">View resources</a>
+  </div></div></div>
+  <div class="col-6 col-lg-3"><div class="card dashboard-card text-center h-100"><div class="card-body">
+    <h3 class="display-6 mb-1">{{ counts.open_help }}</h3><p class="text-muted mb-0">Open help requests</p>
+    <a class="small" href="{% url 'reports:help_list' %}">View requests</a>
+  </div></div></div>
 </div>
 
 <div class="alert alert-danger border-danger" role="alert">
-  <strong>SOS reports: —</strong> Critical emergencies are highlighted first. The live count arrives in Phase 8.
+  <strong>SOS reports: {{ counts.sos_reports }}</strong> — critical emergencies are highlighted first.
 </div>
 
-<h2 class="h5 mb-3">Current status</h2>
-<div class="row g-3">
-  <div class="col-6 col-lg-3">
-    <div class="card dashboard-card h-100"><div class="card-body text-center">
-      <h3 class="display-6 mb-1">—</h3><p class="text-muted mb-0">Active alerts</p>
-      <a class="small" href="/alerts/">View alerts</a>
-    </div></div>
+<h2 class="h5 mb-3">Quick access</h2>
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <a class="btn btn-outline-primary" href="{% url 'reports:report_create' %}">Report an emergency</a>
+  <a class="btn btn-outline-danger" href="{% url 'reports:sos_create' %}">Send SOS</a>
+  <a class="btn btn-outline-primary" href="{% url 'reports:help_create' %}">Request help</a>
+  <a class="btn btn-outline-primary" href="{% url 'resources:resource_list' %}">View resources</a>
+  {% if is_volunteer or is_admin %}
+  <a class="btn btn-outline-success" href="{% url 'resources:volunteer_task_list' %}">Open help requests</a>
+  {% endif %}
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <h2 class="h5">Five most recent alerts</h2>
+    <ul class="list-group">
+      {% for alert in recent_alerts %}
+      <li class="list-group-item d-flex justify-content-between align-items-center">
+        <a href="{% url 'disasters:alert_detail' pk=alert.pk %}">{{ alert.title }}</a>
+        <span class="small text-muted">{{ alert.created_at|date:"d-m-Y" }} {{ alert.severity|status_badge }}</span>
+      </li>
+      {% empty %}
+      <li class="list-group-item text-muted">No records yet</li>
+      {% endfor %}
+    </ul>
   </div>
-  <div class="col-6 col-lg-3">
-    <div class="card dashboard-card h-100"><div class="card-body text-center">
-      <h3 class="display-6 mb-1">—</h3><p class="text-muted mb-0">Emergency reports</p>
-      <a class="small" href="/reports/mine/">View reports</a>
-    </div></div>
-  </div>
-  <div class="col-6 col-lg-3">
-    <div class="card dashboard-card h-100"><div class="card-body text-center">
-      <h3 class="display-6 mb-1">—</h3><p class="text-muted mb-0">Volunteers</p>
-      <a class="small" href="/resources/">View resources</a>
-    </div></div>
-  </div>
-  <div class="col-6 col-lg-3">
-    <div class="card dashboard-card h-100"><div class="card-body text-center">
-      <h3 class="display-6 mb-1">—</h3><p class="text-muted mb-0">Open help requests</p>
-      <a class="small" href="/help/">View requests</a>
-    </div></div>
+  <div class="col-lg-6">
+    <h2 class="h5">Five most recent emergency reports</h2>
+    <ul class="list-group">
+      {% for report in recent_reports %}
+      <li class="list-group-item d-flex justify-content-between align-items-center">
+        <a href="{% url 'reports:report_detail' pk=report.pk %}">
+          {% if report.is_sos %}<span class="badge bg-danger">SOS</span>{% endif %}{{ report.title }}
+        </a>
+        <span class="small text-muted">{{ report.created_at|date:"d-m-Y" }} {{ report.status|status_badge }}</span>
+      </li>
+      {% empty %}
+      <li class="list-group-item text-muted">No records yet</li>
+      {% endfor %}
+    </ul>
   </div>
 </div>
 
-<p class="text-muted small mt-4">
-  Every number on this page will come from an ORM query (no hard-coded values — FR-2.5).
-  Example status badge: {{ "pending"|status_badge }}
-</p>
+{% if is_admin %}
+<div class="row g-4 mt-4">
+  <div class="col-lg-6">
+    <h2 class="h5">Pending reports (all users)</h2>
+    <ul class="list-group">
+      {% for report in pending_reports %}
+      <li class="list-group-item">
+        {% if report.is_sos %}<span class="badge bg-danger">SOS</span>{% endif %}
+        <a href="{% url 'reports:report_detail' pk=report.pk %}">{{ report.title }}</a>
+        <span class="small text-muted">— {{ report.reporter.username }}</span>
+      </li>
+      {% empty %}
+      <li class="list-group-item text-muted">No records yet</li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="col-lg-6">
+    <h2 class="h5">Pending help requests (all users)</h2>
+    <ul class="list-group">
+      {% for help_request in pending_requests %}
+      <li class="list-group-item">
+        <a href="{% url 'reports:help_detail' pk=help_request.pk %}">{{ help_request.get_category_display }} at {{ help_request.get_district_display|default:"—" }}</a>
+        <span class="small text-muted">— {{ help_request.requester.username }}</span>
+      </li>
+      {% empty %}
+      <li class="list-group-item text-muted">No records yet</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% else %}
+<div class="row g-4 mt-4">
+  <div class="col-lg-6">
+    <h2 class="h5">Your reports</h2>
+    <ul class="list-group">
+      {% for report in own_reports %}
+      <li class="list-group-item"><a href="{% url 'reports:report_detail' pk=report.pk %}">{{ report.title }}</a> {{ report.status|status_badge }}</li>
+      {% empty %}
+      <li class="list-group-item text-muted">No records yet</li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="col-lg-6">
+    <h2 class="h5">Your requests</h2>
+    <ul class="list-group">
+      {% for help_request in own_requests %}
+      <li class="list-group-item"><a href="{% url 'reports:help_detail' pk=help_request.pk %}">{{ help_request.get_category_display }} help</a> {{ help_request.status|status_badge }}</li>
+      {% empty %}
+      <li class="list-group-item text-muted">No records yet</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endif %}
 {% endblock %}
