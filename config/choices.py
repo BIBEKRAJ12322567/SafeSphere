@@ -130,6 +130,28 @@ class CheckInStatus(TextChoices):
     NEED_HELP = "need_help", "Need Help"
 
 
+class HazardCategory(TextChoices):
+    """Kinds of dangerous condition reported by citizens (team addition)."""
+
+    POWER_LINE = "power_line", "Fallen power line"
+    BLOCKED_ROAD = "blocked_road", "Blocked road"
+    GAS_LEAK = "gas_leak", "Gas leak"
+    WATER_LEAK = "water_leak", "Water leak"
+    STRUCTURE = "structure", "Unsafe structure"
+    OTHER = "other", "Other"
+
+
+class DamageCategory(TextChoices):
+    """Kinds of disaster damage reported by citizens (team addition)."""
+
+    BUILDING = "building", "Building"
+    ROAD = "road", "Road"
+    CROPS = "crops", "Crops"
+    LIVESTOCK = "livestock", "Livestock"
+    WATER_SUPPLY = "water_supply", "Water supply"
+    OTHER = "other", "Other"
+
+
 # Punjab districts (India). Used by location dropdowns and the session filter.
 PUNJAB_DISTRICTS = (
     ("amritsar", "Amritsar"),

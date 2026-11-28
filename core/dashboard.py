@@ -9,11 +9,18 @@ from django.db.models import Count, Q
 from config.choices import (
     AlertStatus,
     CheckInStatus,
+    DamageReportStatus,
     EmergencyReportStatus,
+    HazardReportStatus,
     HelpRequestStatus,
 )
 from disasters.models import Alert, RecoveryUpdate, SafetyCheckIn
-from reports.models import EmergencyReport, HelpRequest
+from reports.models import (
+    DamageReport,
+    EmergencyReport,
+    HazardReport,
+    HelpRequest,
+)
 from resources.models import VolunteerProfile
 
 
@@ -79,6 +86,14 @@ def dashboard_context(user):
             .select_related("requester")
             .order_by("-created_at", "-pk")[:5]
         )
+        context["admin_counts"] = {
+            "open_hazards": HazardReport.objects.exclude(
+                status__in=[HazardReportStatus.FIXED, HazardReportStatus.REJECTED]
+            ).count(),
+            "open_damages": DamageReport.objects.exclude(
+                status=DamageReportStatus.CLOSED
+            ).count(),
+        }
         context["checkin_counts"] = (
             SafetyCheckIn.objects.values("disaster__name")
             .annotate(

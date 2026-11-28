@@ -15,8 +15,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from config.choices import (
+    DamageCategory,
+    DamageReportStatus,
     DisasterType,
     EmergencyReportStatus,
+    HazardCategory,
+    HazardReportStatus,
     HelpCategory,
     HelpRequestStatus,
     Severity,
@@ -24,7 +28,7 @@ from config.choices import (
 from core.validators import validate_report_image
 from disasters.models import Disaster
 
-from .models import EmergencyReport, HelpRequest
+from .models import DamageReport, EmergencyReport, HazardReport, HelpRequest
 
 User = get_user_model()
 
@@ -432,6 +436,232 @@ class Phase6StatusTests(Phase6Base):
         self.client.post(url, {"status": HelpRequestStatus.ASSIGNED})
         help_request.refresh_from_db()
         self.assertEqual(help_request.status, HelpRequestStatus.ASSIGNED)
+
+
+class Phase8ShouldBase(TestCase):
+    def setUp(self):
+        self.client.raise_request_exception = False
+        self.citizen = User.objects.create_user(username="citizen", password="SafePass123!")
+        self.other = User.objects.create_user(username="other", password="SafePass123!")
+        self.admin = User.objects.create_user(
+            username="staffadmin", password="SafePass123!", is_staff=True
+        )
+        call_command("setup_groups", verbosity=0)
+        self.admin.groups.add(Group.objects.get(name="Admin"))
+
+    def hazard_payload(self, **overrides):
+        data = {
+            "title": "Fallen power line",
+            "category": HazardCategory.POWER_LINE,
+            "description": "Sparks on the road",
+            "severity": Severity.HIGH,
+            "district": "ludhiana",
+            "location": "Main bazaar",
+        }
+        data.update(overrides)
+        return data
+
+    def damage_payload(self, **overrides):
+        data = {
+            "category": DamageCategory.BUILDING,
+            "description": "Roof collapsed",
+            "severity": Severity.CRITICAL,
+            "district": "patiala",
+            "location": "Village road",
+            "disaster": "",
+        }
+        data.update(overrides)
+        return data
+
+    def make_hazard(self, reporter=None, **overrides):
+        data = {
+            "reporter": reporter or self.citizen,
+            "title": "Blocked road",
+            "category": HazardCategory.BLOCKED_ROAD,
+            "description": "Tree fallen",
+            "severity": Severity.MEDIUM,
+            "district": "moga",
+            "location": "Bridge",
+        }
+        data.update(overrides)
+        return HazardReport.objects.create(**data)
+
+    def make_damage(self, reporter=None, **overrides):
+        data = {
+            "reporter": reporter or self.citizen,
+            "category": DamageCategory.ROAD,
+            "description": "Road washed away",
+            "severity": Severity.HIGH,
+            "district": "moga",
+            "location": "Highway",
+        }
+        data.update(overrides)
+        return DamageReport.objects.create(**data)
+
+
+class Phase8HazardTests(Phase8ShouldBase):
+    def test_login_required_and_owner_only_detail(self):
+        for name in ("hazard_list", "hazard_create"):
+            response = self.client.get(reverse(f"reports:{name}"))
+            self.assertEqual(response.status_code, 302)
+            self.assertIn("/accounts/login/", response.url)
+
+        own = self.make_hazard()
+        foreign = self.make_hazard(reporter=self.other, title="Other hazard")
+        url = reverse("reports:hazard_detail", args=[own.pk])
+        self.client.force_login(self.citizen)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(
+            self.client.get(reverse("reports:hazard_detail", args=[foreign.pk])).status_code, 404
+        )
+        self.client.force_login(self.admin)
+        self.assertEqual(
+            self.client.get(reverse("reports:hazard_detail", args=[foreign.pk])).status_code, 200
+        )
+
+    def test_create_validation_and_prg(self):
+        self.client.force_login(self.citizen)
+        response = self.client.post(
+            reverse("reports:hazard_create"), self.hazard_payload(), follow=True
+        )
+        self.assertContains(response, "Hazard report submitted")
+        hazard = HazardReport.objects.get(title="Fallen power line")
+        self.assertEqual(hazard.reporter, self.citizen)
+        self.assertEqual(hazard.status, HazardReportStatus.REPORTED)
+
+        bad_photo = SimpleUploadedFile("bad.gif", b"GIF89a", content_type="image/gif")
+        result = self.client.post(
+            reverse("reports:hazard_create"), self.hazard_payload(title="Bad photo", photo=bad_photo)
+        )
+        self.assertEqual(result.status_code, 200)
+        self.assertFalse(HazardReport.objects.filter(title="Bad photo").exists())
+
+        good_photo = SimpleUploadedFile("ok.png", one_pixel_png(), content_type="image/png")
+        self.client.post(
+            reverse("reports:hazard_create"),
+            self.hazard_payload(title="With photo", photo=good_photo),
+        )
+        with_photo = HazardReport.objects.get(title="With photo")
+        self.assertTrue(with_photo.photo.name.startswith("reports/hazard/"))
+        with_photo.photo.delete(save=False)
+
+    def test_admin_list_filter_and_forward_only_status(self):
+        self.make_hazard(title="Reported one")
+        self.make_hazard(title="Fixed one", status=HazardReportStatus.FIXED)
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("reports:hazard_list"))
+        self.assertContains(page, "Reported one")
+        self.assertContains(page, "Fixed one")
+        filtered = self.client.get(
+            reverse("reports:hazard_list"), {"status": HazardReportStatus.FIXED}
+        )
+        self.assertContains(filtered, "Fixed one")
+        self.assertNotContains(filtered, "Reported one")
+
+        hazard = HazardReport.objects.get(title="Reported one")
+        url = reverse("reports:hazard_status", args=[hazard.pk])
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.client.post(url, {"status": HazardReportStatus.FIXED})
+        hazard.refresh_from_db()
+        self.assertEqual(hazard.status, HazardReportStatus.REPORTED)
+        self.client.post(url, {"status": HazardReportStatus.VERIFIED})
+        hazard.refresh_from_db()
+        self.assertEqual(hazard.status, HazardReportStatus.VERIFIED)
+        self.client.post(url, {"status": HazardReportStatus.REJECTED})
+        hazard.refresh_from_db()
+        self.assertEqual(hazard.status, HazardReportStatus.REJECTED)
+
+        self.client.force_login(self.citizen)
+        self.assertEqual(self.client.post(url, {"status": HazardReportStatus.VERIFIED}).status_code, 403)
+
+
+class Phase8DamageTests(Phase8ShouldBase):
+    def test_login_required_and_owner_only_detail(self):
+        for name in ("damage_list", "damage_create"):
+            self.assertEqual(self.client.get(reverse(f"reports:{name}")).status_code, 302)
+        own = self.make_damage()
+        foreign = self.make_damage(reporter=self.other, description="Other damage")
+        self.client.force_login(self.citizen)
+        self.assertEqual(
+            self.client.get(reverse("reports:damage_detail", args=[own.pk])).status_code, 200
+        )
+        self.assertEqual(
+            self.client.get(reverse("reports:damage_detail", args=[foreign.pk])).status_code, 404
+        )
+        self.client.force_login(self.admin)
+        self.assertEqual(
+            self.client.get(reverse("reports:damage_detail", args=[foreign.pk])).status_code, 200
+        )
+
+    def test_create_validation_and_prg(self):
+        self.client.force_login(self.citizen)
+        response = self.client.post(
+            reverse("reports:damage_create"), self.damage_payload(), follow=True
+        )
+        self.assertContains(response, "Damage report submitted")
+        damage = DamageReport.objects.get(description="Roof collapsed")
+        self.assertEqual(damage.status, DamageReportStatus.SUBMITTED)
+
+        bad_photo = SimpleUploadedFile("fake.png", b"not an image", content_type="image/png")
+        result = self.client.post(
+            reverse("reports:damage_create"),
+            self.damage_payload(description="Bad", photo=bad_photo),
+        )
+        self.assertEqual(result.status_code, 200)
+        self.assertFalse(DamageReport.objects.filter(description="Bad").exists())
+
+    def test_admin_list_and_forward_only_status(self):
+        self.make_damage(description="Open one")
+        self.make_damage(description="Closed one", status=DamageReportStatus.CLOSED)
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("reports:damage_list"))
+        self.assertContains(page, "Open one")
+        self.assertContains(page, "Closed one")
+        filtered = self.client.get(
+            reverse("reports:damage_list"), {"status": DamageReportStatus.CLOSED}
+        )
+        self.assertContains(filtered, "Closed one")
+        self.assertNotContains(filtered, "Open one")
+
+        damage = DamageReport.objects.get(description="Open one")
+        url = reverse("reports:damage_status", args=[damage.pk])
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.client.post(url, {"status": DamageReportStatus.ASSESSED})
+        damage.refresh_from_db()
+        self.assertEqual(damage.status, DamageReportStatus.SUBMITTED)
+        for target in (
+            DamageReportStatus.VERIFIED,
+            DamageReportStatus.ASSESSED,
+            DamageReportStatus.CLOSED,
+        ):
+            self.client.post(url, {"status": target})
+            damage.refresh_from_db()
+            self.assertEqual(damage.status, target)
+
+        self.client.force_login(self.citizen)
+        self.assertEqual(
+            self.client.post(url, {"status": DamageReportStatus.VERIFIED}).status_code, 403
+        )
+
+    def test_admin_dashboard_counts(self):
+        self.make_hazard(description="h1")
+        self.make_hazard(description="h2", status=HazardReportStatus.FIXED)
+        self.make_damage(description="d1")
+        self.make_damage(description="d2", status=DamageReportStatus.CLOSED)
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("core:dashboard"))
+        self.assertEqual(page.context["admin_counts"]["open_hazards"], 1)
+        self.assertEqual(page.context["admin_counts"]["open_damages"], 1)
+        self.assertContains(page, "Open hazards")
+        self.assertContains(page, "Open damage reports")
+
+    def test_admin_registration(self):
+        for model in (HazardReport, DamageReport):
+            self.assertTrue(admin.site.is_registered(model))
+            model_admin = admin.site._registry[model]
+            self.assertTrue(model_admin.list_display)
+            self.assertTrue(model_admin.list_filter)
+            self.assertTrue(model_admin.search_fields)
 
 
 class Phase6HelpTests(Phase6Base):

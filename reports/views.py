@@ -8,10 +8,23 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from config.choices import EmergencyReportStatus, HelpCategory, HelpRequestStatus, Severity
+from config.choices import (
+    DamageReportStatus,
+    EmergencyReportStatus,
+    HazardReportStatus,
+    HelpCategory,
+    HelpRequestStatus,
+    Severity,
+)
 
-from .forms import EmergencyReportForm, HelpRequestForm, SOSForm
-from .models import EmergencyReport, HelpRequest
+from .forms import (
+    DamageReportForm,
+    EmergencyReportForm,
+    HazardReportForm,
+    HelpRequestForm,
+    SOSForm,
+)
+from .models import DamageReport, EmergencyReport, HazardReport, HelpRequest
 
 REPORT_TRANSITIONS = {
     EmergencyReportStatus.PENDING: EmergencyReportStatus.UNDER_REVIEW,
@@ -22,6 +35,19 @@ HELP_TRANSITIONS = {
     HelpRequestStatus.PENDING: HelpRequestStatus.ASSIGNED,
     HelpRequestStatus.ASSIGNED: HelpRequestStatus.IN_PROGRESS,
     HelpRequestStatus.IN_PROGRESS: HelpRequestStatus.FULFILLED,
+}
+# Hazard verification can succeed or be rejected, but never go backwards.
+HAZARD_TRANSITIONS = {
+    HazardReportStatus.REPORTED: [HazardReportStatus.VERIFIED],
+    HazardReportStatus.VERIFIED: [HazardReportStatus.FIXED, HazardReportStatus.REJECTED],
+    HazardReportStatus.FIXED: [],
+    HazardReportStatus.REJECTED: [],
+}
+DAMAGE_TRANSITIONS = {
+    DamageReportStatus.SUBMITTED: DamageReportStatus.VERIFIED,
+    DamageReportStatus.VERIFIED: DamageReportStatus.ASSESSED,
+    DamageReportStatus.ASSESSED: DamageReportStatus.CLOSED,
+    DamageReportStatus.CLOSED: None,
 }
 
 
@@ -255,3 +281,158 @@ def help_status(request, pk):
         help_request.save(update_fields=["status", "updated_at"])
         messages.success(request, f"Request marked {help_request.get_status_display()}.")
     return redirect("reports:help_detail", pk=help_request.pk)
+
+
+# ---------------------------------------------------------------------------
+# Should-tier hazard and damage reports
+# ---------------------------------------------------------------------------
+
+@login_required
+def hazard_list(request):
+    """Own hazards for citizens; Admin sees all with a GET status filter."""
+    is_admin = request.user.has_perm("reports.view_hazardreport")
+    queryset = HazardReport.objects.select_related("reporter")
+    if not is_admin:
+        queryset = queryset.filter(reporter=request.user)
+
+    status = request.GET.get("status", "")
+    if status in {value for value, _label in HazardReportStatus.choices}:
+        queryset = queryset.filter(status=status)
+    else:
+        status = ""
+
+    page_obj = _page(request, queryset.order_by("-created_at", "-pk"))
+    return render(
+        request,
+        "reports/hazard_list.html",
+        {
+            "page_obj": page_obj,
+            "hazards": page_obj.object_list,
+            "is_admin": is_admin,
+            "status_filter": status,
+            "status_choices": HazardReportStatus.choices,
+        },
+    )
+
+
+@login_required
+def hazard_detail(request, pk):
+    """Owner or Admin only; other users get 404."""
+    hazard = get_object_or_404(HazardReport.objects.select_related("reporter"), pk=pk)
+    is_admin = request.user.has_perm("reports.view_hazardreport")
+    if not is_admin and hazard.reporter_id != request.user.pk:
+        raise Http404("No hazard report matches this id for this user.")
+    allowed = HAZARD_TRANSITIONS.get(hazard.status, [])
+    return render(
+        request,
+        "reports/hazard_detail.html",
+        {"hazard": hazard, "is_admin": is_admin, "next_statuses": allowed},
+    )
+
+
+@login_required
+def hazard_create(request):
+    """Signed-in users submit a hazard with server-side photo validation."""
+    if request.method == "POST":
+        form = HazardReportForm(request.POST, request.FILES)
+        if form.is_valid():
+            hazard = form.save(commit=False)
+            hazard.reporter = request.user
+            hazard.save()
+            messages.success(request, f"Hazard report submitted. Reference #{hazard.pk}.")
+            return redirect("reports:hazard_detail", pk=hazard.pk)
+    else:
+        form = HazardReportForm()
+    return render(request, "reports/hazard_form.html", {"form": form})
+
+
+@login_required
+@permission_required("reports.change_hazardreport", raise_exception=True)
+@require_POST
+def hazard_status(request, pk):
+    """Admin-only POST status change; reported→verified→fixed/rejected only."""
+    hazard = get_object_or_404(HazardReport, pk=pk)
+    target = request.POST.get("status", "")
+    if target not in HAZARD_TRANSITIONS.get(hazard.status, []):
+        messages.error(request, "That hazard status change is not allowed.")
+    else:
+        hazard.status = target
+        hazard.save(update_fields=["status", "updated_at"])
+        messages.success(request, f"Hazard marked {hazard.get_status_display()}.")
+    return redirect("reports:hazard_detail", pk=hazard.pk)
+
+
+@login_required
+def damage_list(request):
+    """Own damage reports for citizens; Admin sees all with a GET status filter."""
+    is_admin = request.user.has_perm("reports.view_damagereport")
+    queryset = DamageReport.objects.select_related("reporter")
+    if not is_admin:
+        queryset = queryset.filter(reporter=request.user)
+
+    status = request.GET.get("status", "")
+    if status in {value for value, _label in DamageReportStatus.choices}:
+        queryset = queryset.filter(status=status)
+    else:
+        status = ""
+
+    page_obj = _page(request, queryset.order_by("-created_at", "-pk"))
+    return render(
+        request,
+        "reports/damage_list.html",
+        {
+            "page_obj": page_obj,
+            "damages": page_obj.object_list,
+            "is_admin": is_admin,
+            "status_filter": status,
+            "status_choices": DamageReportStatus.choices,
+        },
+    )
+
+
+@login_required
+def damage_detail(request, pk):
+    """Owner or Admin only; other users get 404."""
+    damage = get_object_or_404(DamageReport.objects.select_related("reporter"), pk=pk)
+    is_admin = request.user.has_perm("reports.view_damagereport")
+    if not is_admin and damage.reporter_id != request.user.pk:
+        raise Http404("No damage report matches this id for this user.")
+    next_status = DAMAGE_TRANSITIONS.get(damage.status)
+    return render(
+        request,
+        "reports/damage_detail.html",
+        {"damage": damage, "is_admin": is_admin, "next_status": next_status},
+    )
+
+
+@login_required
+def damage_create(request):
+    """Signed-in users submit damage with an optional validated photo."""
+    if request.method == "POST":
+        form = DamageReportForm(request.POST, request.FILES)
+        if form.is_valid():
+            damage = form.save(commit=False)
+            damage.reporter = request.user
+            damage.save()
+            messages.success(request, f"Damage report submitted. Reference #{damage.pk}.")
+            return redirect("reports:damage_detail", pk=damage.pk)
+    else:
+        form = DamageReportForm()
+    return render(request, "reports/damage_form.html", {"form": form})
+
+
+@login_required
+@permission_required("reports.change_damagereport", raise_exception=True)
+@require_POST
+def damage_status(request, pk):
+    """Admin-only POST status change: submitted→verified→assessed→closed."""
+    damage = get_object_or_404(DamageReport, pk=pk)
+    target = request.POST.get("status", "")
+    allowed = DAMAGE_TRANSITIONS.get(damage.status)
+    if target != allowed:
+        messages.error(request, "That damage status change is not allowed.")
+    else:
+        damage.status = target
+        damage.save(update_fields=["status", "updated_at"])
+        messages.success(request, f"Damage report marked {damage.get_status_display()}.")
+    return redirect("reports:damage_detail", pk=damage.pk)

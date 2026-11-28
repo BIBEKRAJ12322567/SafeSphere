@@ -2,7 +2,7 @@ from django import forms
 
 from config.choices import DisasterType
 
-from .models import EmergencyReport, HelpRequest
+from .models import DamageReport, EmergencyReport, HazardReport, HelpRequest
 
 
 class EmergencyReportForm(forms.ModelForm):
@@ -63,3 +63,37 @@ class HelpRequestForm(forms.ModelForm):
             "severity",
             "contact_phone",
         )
+
+
+class HazardReportForm(forms.ModelForm):
+    """Citizen hazard report; photo validation comes from the model validator."""
+
+    class Meta:
+        model = HazardReport
+        fields = (
+            "title",
+            "category",
+            "description",
+            "severity",
+            "district",
+            "location",
+            "photo",
+        )
+        widgets = {"photo": forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png"})}
+
+
+class DamageReportForm(forms.ModelForm):
+    """Citizen damage report; photo validation comes from the model validator."""
+
+    class Meta:
+        model = DamageReport
+        fields = (
+            "category",
+            "description",
+            "severity",
+            "district",
+            "location",
+            "disaster",
+            "photo",
+        )
+        widgets = {"photo": forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png"})}

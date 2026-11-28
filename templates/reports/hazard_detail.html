@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load status_badges %}
+
+{% block title %}{{ hazard.title }} | {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start mb-4 gap-2">
+  <div>
+    <h1 class="h3 mb-1">{{ hazard.title }}</h1>
+    <p class="text-muted mb-0">Reference #{{ hazard.pk }} · {{ hazard.created_at|date:"d-m-Y h:i A" }} · by {{ hazard.reporter.username }}</p>
+  </div>
+  <a class="btn btn-link" href="{% url 'reports:hazard_list' %}">← Hazards</a>
+</div>
+
+<div class="card"><div class="card-body">
+  <p>{{ hazard.severity|status_badge }} {{ hazard.status|status_badge }}</p>
+  <p><strong>Category:</strong> {{ hazard.get_category_display }}</p>
+  <p><strong>District:</strong> {{ hazard.get_district_display }} · <strong>Location:</strong> {{ hazard.location }}</p>
+  <hr>
+  <p>{{ hazard.description|linebreaks }}</p>
+  {% if hazard.photo %}<p><img src="{{ hazard.photo.url }}" alt="Photo for hazard {{ hazard.pk }}" class="img-fluid rounded" style="max-height:320px"></p>{% endif %}
+</div></div>
+
+{% if is_admin and next_statuses %}
+<div class="card mt-4"><div class="card-body">
+  <h2 class="h5">Admin status control</h2>
+  <form method="post" action="{% url 'reports:hazard_status' pk=hazard.pk %}">
+    {% csrf_token %}
+    {% for target in next_statuses %}
+    <button type="submit" name="status" value="{{ target }}" class="btn btn-outline-primary me-2">Mark as {{ target|status_badge }}</button>
+    {% endfor %}
+  </form>
+</div></div>
+{% endif %}
+{% endblock %}
