@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
@@ -599,3 +599,22 @@ class Phase8RecoveryTests(Phase8ShouldBase):
         self.assertEqual(self.client.get(delete_url).status_code, 200)
         self.client.post(delete_url)
         self.assertFalse(RecoveryUpdate.objects.filter(pk=update.pk).exists())
+
+    def test_contact_delete_permission_does_not_allow_recovery_delete(self):
+        User = get_user_model()
+        user = User.objects.create_user(username="contacteditor", password="SafePass123!")
+        contact_permission = Permission.objects.get(
+            content_type__app_label="disasters", codename="delete_emergencycontact"
+        )
+        user.user_permissions.add(contact_permission)
+        update = RecoveryUpdate.objects.create(
+            disaster=self.active, title="Protected", message="m"
+        )
+
+        self.client.force_login(user)
+        self.assertTrue(user.has_perm("disasters.delete_emergencycontact"))
+        self.assertFalse(user.has_perm("disasters.delete_recoveryupdate"))
+        url = reverse("disasters:recovery_delete", args=[update.pk])
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url).status_code, 403)
+        self.assertTrue(RecoveryUpdate.objects.filter(pk=update.pk).exists())

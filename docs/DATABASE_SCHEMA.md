@@ -84,6 +84,7 @@ Constraint: one-to-one with `User` implies unique. A `post_save` signal on `User
 ### UserChecklistProgress (Should)
 `user` FK(User, CASCADE) · `item` FK(ChecklistItem, CASCADE) · `completed_at` DateTimeField(auto_now_add=True)
 **Constraint:** `UniqueConstraint(fields=["user", "item"], name="unique_user_checklist_item")`
+**Storage rule:** ticking an item **creates** one `UserChecklistProgress` row for `(user, item)`; unticking **deletes** that row. The checklist page never stores a separate "not done" flag — absence of a row means not done.
 
 ### EmergencyContact (Should)
 `user` FK(User, CASCADE, related_name="emergency_contacts") · `name` CharField(100) · `phone` CharField(15, validate_phone_number) · `category` ContactCategory · `description` TextField(blank=True)
