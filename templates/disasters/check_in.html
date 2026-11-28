@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load status_badges %}
+
+{% block title %}{% if unavailable %}Check-in unavailable{% else %}I'm Safe check-in{% endif %} | {{ site_name }}{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">"I'm Safe" check-in</h1>
+
+{% if unavailable %}
+<div class="alert alert-warning">Check-in is unavailable right now because no active disaster has been published.</div>
+{% else %}
+<div class="row justify-content-center"><div class="col-lg-7">
+  <div class="card"><div class="card-body">
+    <form method="post">
+      {% csrf_token %}
+      {% for field in form %}
+      <div class="mb-3">
+        {{ field.label_tag }}{{ field }}
+        {% if field.errors %}<div class="field-error">{% for error in field.errors %}{{ error }}{% endfor %}</div>{% endif %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary">Save check-in</button>
+    </form>
+  </div></div>
+</div></div>
+{% endif %}
+
+{% if is_admin and counts %}
+<h2 class="h5 mt-4">Check-in counts per disaster</h2>
+<table class="table table-sm table-striped">
+  <thead><tr><th>Disaster</th><th>Safe</th><th>Need Help</th></tr></thead>
+  <tbody>
+    {% for row in counts %}
+    <tr>
+      <td>{{ row.disaster__name }}</td>
+      <td>{{ row.safe|status_badge }}</td>
+      <td>{% if row.need_help %}<span class="badge bg-danger">{{ row.need_help }} Need Help</span>{% else %}0{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

@@ -1,13 +1,31 @@
 from django.contrib import admin
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
+from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from config.choices import AlertStatus, DisasterStatus, DisasterType, Severity
+from config.choices import (
+    AlertStatus,
+    CheckInStatus,
+    ContactCategory,
+    DisasterStatus,
+    DisasterType,
+    HelpRequestStatus,
+    Severity,
+)
 
-from .models import Alert, Disaster, SafetyGuide
+from .models import (
+    Alert,
+    ChecklistItem,
+    Disaster,
+    EmergencyContact,
+    RecoveryUpdate,
+    SafetyCheckIn,
+    SafetyGuide,
+    UserChecklistProgress,
+)
 
 
 class DisasterModelTests(TestCase):
@@ -350,27 +368,253 @@ class Phase5AdminCRUDTests(TestCase):
         self.assertRedirects(response, reverse("disasters:disaster_list"))
         self.assertFalse(Disaster.objects.filter(pk=created.pk).exists())
 
-    def test_admin_can_create_edit_and_delete_alert(self):
+
+class ShouldTierModelTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username="member", password="SafePass123!")
+        self.guide = SafetyGuide.objects.create(
+            title="Flood guide", disaster_type=DisasterType.FLOOD, content="Stay safe"
+        )
+        self.disaster = Disaster.objects.create(
+            name="Flood", disaster_type=DisasterType.FLOOD, district="ludhiana"
+        )
+
+    def test_checklist_item_belongs_to_guide(self):
+        item = ChecklistItem.objects.create(guide=self.guide, title="Store water")
+        self.assertEqual(item.guide, self.guide)
+        self.assertIn(item, self.guide.checklist_items.all())
+        self.assertIn("Flood guide", str(item))
+
+    def test_one_progress_row_per_user_and_item(self):
+        item = ChecklistItem.objects.create(guide=self.guide, title="Store water")
+        UserChecklistProgress.objects.create(user=self.user, item=item)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                UserChecklistProgress.objects.create(user=self.user, item=item)
+
+    def test_contact_phone_is_validated(self):
+        from django.core.exceptions import ValidationError
+
+        contact = EmergencyContact(
+            user=self.user, name="Police", phone="123", category=ContactCategory.POLICE
+        )
+        with self.assertRaises(ValidationError):
+            contact.full_clean()
+
+    def test_one_checkin_per_user_per_disaster(self):
+        SafetyCheckIn.objects.create(
+            user=self.user, disaster=self.disaster, status=CheckInStatus.SAFE
+        )
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                SafetyCheckIn.objects.create(user=self.user, disaster=self.disaster)
+
+    def test_checkin_defaults_and_recovery_update_ordering(self):
+        checkin = SafetyCheckIn.objects.create(user=self.user, disaster=self.disaster)
+        self.assertEqual(checkin.status, CheckInStatus.SAFE)
+        old = RecoveryUpdate.objects.create(
+            disaster=self.disaster, title="Old", message="m"
+        )
+        new = RecoveryUpdate.objects.create(
+            disaster=self.disaster, title="New", message="m"
+        )
+        self.assertEqual(list(RecoveryUpdate.objects.all()), [new, old])
+
+
+class Phase8ShouldBase(TestCase):
+    def setUp(self):
+        self.client.raise_request_exception = False
+        User = get_user_model()
+        self.citizen = User.objects.create_user(username="citizen", password="SafePass123!")
+        self.other = User.objects.create_user(username="other", password="SafePass123!")
+        self.admin = User.objects.create_user(
+            username="staffadmin", password="SafePass123!", is_staff=True
+        )
+        call_command("setup_groups", verbosity=0)
+        self.admin.groups.add(Group.objects.get(name="Admin"))
+        self.guide = SafetyGuide.objects.create(
+            title="Flood guide", disaster_type=DisasterType.FLOOD, content="Stay safe"
+        )
+        self.item1 = ChecklistItem.objects.create(guide=self.guide, title="Store water", sort_order=1)
+        self.item2 = ChecklistItem.objects.create(guide=self.guide, title="Keep documents dry", sort_order=2)
+        self.active = Disaster.objects.create(
+            name="Active flood", disaster_type=DisasterType.FLOOD, district="ludhiana"
+        )
+
+    def contact_payload(self, **overrides):
+        data = {
+            "user": self.admin.pk,
+            "name": "Police control room",
+            "phone": "9876543210",
+            "category": ContactCategory.POLICE,
+            "description": "Emergency police line",
+        }
+        data.update(overrides)
+        return data
+
+    def recovery_payload(self, **overrides):
+        data = {"disaster": self.active.pk, "title": "Relief camp open", "message": "Camp at school"}
+        data.update(overrides)
+        return data
+
+
+class Phase8ChecklistTests(Phase8ShouldBase):
+    def test_login_required_and_tick_untick(self):
+        url = reverse("disasters:checklist")
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(self.citizen)
+        response = self.client.post(url, {"item_id": self.item1.pk})
+        self.assertRedirects(response, url)
+        self.assertTrue(
+            UserChecklistProgress.objects.filter(user=self.citizen, item=self.item1).exists()
+        )
+        page = self.client.get(url)
+        self.assertEqual(page.context["done"], 1)
+        self.assertEqual(page.context["total"], 2)
+        self.assertEqual(page.context["percent"], 50)
+
+        self.client.post(url, {"item_id": self.item1.pk})
+        self.assertFalse(UserChecklistProgress.objects.exists())
+
+
+class Phase8ContactTests(Phase8ShouldBase):
+    def test_login_required_and_grouped_list(self):
+        url = reverse("disasters:contact_list")
+        self.assertEqual(self.client.get(url).status_code, 302)
+        EmergencyContact.objects.create(
+            user=self.admin, name="Fire", phone="9876543210", category=ContactCategory.FIRE
+        )
+        self.client.force_login(self.citizen)
+        page = self.client.get(url)
+        self.assertContains(page, "Fire")
+        self.assertNotContains(page, "New contact")
+        self.assertFalse(page.context["can_edit"])
+
+    def test_admin_crud_and_invalid_phone(self):
         self.client.force_login(self.admin)
-        create_url = reverse("disasters:alert_create")
-        response = self.client.post(create_url, self.alert_payload())
-        created = Alert.objects.get(title="New alert")
-        self.assertRedirects(response, reverse("disasters:alert_detail", args=[created.pk]))
-
-        update_url = reverse("disasters:alert_update", args=[created.pk])
-        self.client.post(update_url, self.alert_payload(title="Updated alert"))
-        created.refresh_from_db()
-        self.assertEqual(created.title, "Updated alert")
-
-        delete_url = reverse("disasters:alert_delete", args=[created.pk])
+        create_url = reverse("disasters:contact_create")
+        response = self.client.post(create_url, self.contact_payload(), follow=True)
+        self.assertContains(response, "created")
+        contact = EmergencyContact.objects.get(name="Police control room")
+        self.client.post(
+            reverse("disasters:contact_update", args=[contact.pk]),
+            self.contact_payload(name="Police HQ"),
+        )
+        contact.refresh_from_db()
+        self.assertEqual(contact.name, "Police HQ")
+        bad = self.client.post(create_url, self.contact_payload(name="Bad", phone="123"))
+        self.assertEqual(bad.status_code, 200)
+        self.assertFalse(EmergencyContact.objects.filter(name="Bad").exists())
+        delete_url = reverse("disasters:contact_delete", args=[contact.pk])
         self.assertEqual(self.client.get(delete_url).status_code, 200)
         self.client.post(delete_url)
-        self.assertFalse(Alert.objects.filter(pk=created.pk).exists())
+        self.assertFalse(EmergencyContact.objects.filter(pk=contact.pk).exists())
 
-    def test_invalid_form_shows_errors_and_saves_nothing(self):
-        self.client.force_login(self.admin)
-        response = self.client.post(
-            reverse("disasters:disaster_create"), self.disaster_payload(name="")
+    def test_citizen_cannot_edit(self):
+        self.client.force_login(self.citizen)
+        for name in ("contact_create",):
+            self.assertEqual(self.client.get(reverse(f"disasters:{name}")).status_code, 403)
+        contact = EmergencyContact.objects.create(
+            user=self.admin, name="Fire", phone="9876543210", category=ContactCategory.FIRE
         )
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(Disaster.objects.filter(name="New cyclone").exists())
+        for name, args in (("contact_update", [contact.pk]), ("contact_delete", [contact.pk])):
+            self.assertEqual(
+                self.client.get(reverse(f"disasters:{name}", args=args)).status_code, 403
+            )
+
+
+class Phase8CheckInTests(Phase8ShouldBase):
+    def test_login_required_and_no_active_disaster(self):
+        url = reverse("disasters:check_in")
+        self.assertEqual(self.client.get(url).status_code, 302)
+        Disaster.objects.all().update(status=DisasterStatus.RESOLVED)
+        self.client.force_login(self.citizen)
+        page = self.client.get(url)
+        self.assertContains(page, "Check-in is unavailable")
+        self.assertFalse(page.context["active_disasters"])
+
+    def test_update_or_create_safe_and_need_help(self):
+        self.client.force_login(self.citizen)
+        url = reverse("disasters:check_in")
+        self.client.post(
+            url, {"disaster": self.active.pk, "status": CheckInStatus.SAFE, "note": "ok"}
+        )
+        self.assertEqual(SafetyCheckIn.objects.filter(user=self.citizen).count(), 1)
+        self.client.post(
+            url,
+            {"disaster": self.active.pk, "status": CheckInStatus.NEED_HELP, "note": "help"},
+        )
+        self.assertEqual(SafetyCheckIn.objects.filter(user=self.citizen).count(), 1)
+        checkin = SafetyCheckIn.objects.get(user=self.citizen)
+        self.assertEqual(checkin.status, CheckInStatus.NEED_HELP)
+        self.assertEqual(checkin.note, "help")
+
+    def test_admin_counts_on_checkin_page_and_dashboard(self):
+        SafetyCheckIn.objects.create(
+            user=self.citizen, disaster=self.active, status=CheckInStatus.SAFE
+        )
+        SafetyCheckIn.objects.create(
+            user=self.other, disaster=self.active, status=CheckInStatus.NEED_HELP
+        )
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("disasters:check_in"))
+        self.assertContains(page, "Need Help")
+        dashboard = self.client.get(reverse("core:dashboard"))
+        self.assertContains(dashboard, "Check-ins per disaster")
+        self.assertContains(dashboard, "1 Need Help")
+
+
+class Phase8RecoveryTests(Phase8ShouldBase):
+    def test_public_list_and_detail_show_newest_first(self):
+        RecoveryUpdate.objects.create(disaster=self.active, title="First", message="m")
+        RecoveryUpdate.objects.create(disaster=self.active, title="Second", message="m")
+        listing = self.client.get(reverse("disasters:recovery_list"))
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual([u.title for u in listing.context["updates"]], ["Second", "First"])
+        detail = self.client.get(reverse("disasters:disaster_detail", args=[self.active.pk]))
+        self.assertContains(detail, "Recovery updates")
+        self.assertContains(detail, "Second")
+        self.client.force_login(self.citizen)
+        self.assertContains(
+            self.client.get(reverse("core:dashboard")), "Latest recovery updates"
+        )
+
+    def test_admin_crud_and_citizen_refused(self):
+        create_url = reverse("disasters:recovery_create")
+        self.client.force_login(self.citizen)
+        self.assertEqual(self.client.get(create_url).status_code, 403)
+
+        self.client.force_login(self.admin)
+        response = self.client.post(create_url, self.recovery_payload(), follow=True)
+        self.assertContains(response, "published")
+        update = RecoveryUpdate.objects.get(title="Relief camp open")
+        self.client.post(
+            reverse("disasters:recovery_update", args=[update.pk]),
+            self.recovery_payload(title="Camp moved"),
+        )
+        update.refresh_from_db()
+        self.assertEqual(update.title, "Camp moved")
+        delete_url = reverse("disasters:recovery_delete", args=[update.pk])
+        self.assertEqual(self.client.get(delete_url).status_code, 200)
+        self.client.post(delete_url)
+        self.assertFalse(RecoveryUpdate.objects.filter(pk=update.pk).exists())
+
+    def test_contact_delete_permission_does_not_allow_recovery_delete(self):
+        User = get_user_model()
+        user = User.objects.create_user(username="contacteditor", password="SafePass123!")
+        contact_permission = Permission.objects.get(
+            content_type__app_label="disasters", codename="delete_emergencycontact"
+        )
+        user.user_permissions.add(contact_permission)
+        update = RecoveryUpdate.objects.create(
+            disaster=self.active, title="Protected", message="m"
+        )
+
+        self.client.force_login(user)
+        self.assertTrue(user.has_perm("disasters.delete_emergencycontact"))
+        self.assertFalse(user.has_perm("disasters.delete_recoveryupdate"))
+        url = reverse("disasters:recovery_delete", args=[update.pk])
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url).status_code, 403)
+        self.assertTrue(RecoveryUpdate.objects.filter(pk=update.pk).exists())

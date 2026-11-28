@@ -136,4 +136,39 @@
   </div>
 </div>
 {% endif %}
+
+<div class="row g-4 mt-4">
+  <div class="col-lg-6">
+    <h2 class="h5">Latest recovery updates</h2>
+    <ul class="list-group">
+      {% for update in recent_updates %}
+      <li class="list-group-item">
+        <strong>{{ update.title }}</strong>
+        <span class="small text-muted">{{ update.disaster.name }} · {{ update.created_at|date:"d-m-Y" }}</span>
+      </li>
+      {% empty %}
+      <li class="list-group-item text-muted">No records yet</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% if is_admin %}
+  <div class="col-lg-6">
+    <h2 class="h5">Check-ins per disaster</h2>
+    <table class="table table-sm table-striped">
+      <thead><tr><th>Disaster</th><th>Safe</th><th>Need Help</th></tr></thead>
+      <tbody>
+        {% for row in checkin_counts %}
+        <tr>
+          <td>{{ row.disaster__name }}</td>
+          <td>{{ row.safe }}</td>
+          <td>{% if row.need_help %}<span class="badge bg-danger">{{ row.need_help }} Need Help</span>{% else %}0{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="3" class="text-muted">No records yet</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
 {% endblock %}

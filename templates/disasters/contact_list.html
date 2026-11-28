@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Emergency contacts | {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <h1 class="h3 mb-0">Emergency contacts</h1>
+  {% if can_edit %}<a class="btn btn-primary" href="{% url 'disasters:contact_create' %}">New contact</a>{% endif %}
+</div>
+<p class="text-muted small">In immediate danger in India, call 112.</p>
+
+{% for value, label, contacts in contact_groups %}
+<section class="mb-4">
+  <h2 class="h5">{{ label }}</h2>
+  {% if contacts %}
+  <ul class="list-group">
+    {% for contact in contacts %}
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      <div><strong>{{ contact.name }}</strong> · {{ contact.phone }}
+        {% if contact.description %}<div class="small text-muted">{{ contact.description }}</div>{% endif %}
+      </div>
+      {% if can_edit %}
+      <div class="d-flex gap-2">
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'disasters:contact_update' pk=contact.pk %}">Edit</a>
+        <a class="btn btn-sm btn-outline-danger" href="{% url 'disasters:contact_delete' pk=contact.pk %}">Delete</a>
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-muted">No contacts in this category.</p>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

@@ -37,4 +37,17 @@
   <li class="list-group-item text-muted">No alerts for this disaster.</li>
   {% endfor %}
 </ul>
+
+<h2 class="h5 mt-4">Recovery updates</h2>
+<ul class="list-group">
+  {% for update in disaster.recovery_updates.all %}
+  <li class="list-group-item">
+    <strong>{{ update.title }}</strong>
+    <span class="small text-muted">{{ update.created_at|date:"d-m-Y h:i A" }}</span>
+    <div>{{ update.message|truncatechars:200 }}</div>
+  </li>
+  {% empty %}
+  <li class="list-group-item text-muted">No recovery updates yet.</li>
+  {% endfor %}
+</ul>
 {% endblock %}

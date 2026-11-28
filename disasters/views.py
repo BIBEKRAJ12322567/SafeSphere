@@ -1,16 +1,32 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from config.choices import AlertStatus, DisasterType, PUNJAB_DISTRICTS
+from config.choices import (
+    AlertStatus,
+    CheckInStatus,
+    ContactCategory,
+    DisasterStatus,
+    DisasterType,
+    PUNJAB_DISTRICTS,
+)
 
-from .forms import AlertForm, DisasterForm
-from .models import Alert, Disaster, SafetyGuide
+from .forms import AlertForm, CheckInForm, DisasterForm, EmergencyContactForm, RecoveryUpdateForm
+from .models import (
+    Alert,
+    ChecklistItem,
+    Disaster,
+    EmergencyContact,
+    RecoveryUpdate,
+    SafetyCheckIn,
+    SafetyGuide,
+    UserChecklistProgress,
+)
 
 
 def _page(request, queryset, per_page):
@@ -258,3 +274,212 @@ def alert_delete(request, pk):
         messages.success(request, f'Alert "{title}" deleted.')
         return redirect("disasters:alert_list")
     return render(request, "disasters/alert_confirm_delete.html", {"alert": alert})
+
+
+# ---------------------------------------------------------------------------
+# Should-tier features (Phase 8 stage 2)
+# ---------------------------------------------------------------------------
+
+@login_required
+def checklist(request):
+    """Tick/untick active checklist items; progress is per user with unique rows."""
+    items = list(ChecklistItem.objects.filter(is_active=True).select_related("guide"))
+    completed_ids = set(
+        UserChecklistProgress.objects.filter(user=request.user).values_list("item_id", flat=True)
+    )
+
+    if request.method == "POST":
+        raw_id = request.POST.get("item_id", "")
+        if raw_id.isdigit():
+            item = ChecklistItem.objects.filter(pk=int(raw_id), is_active=True).first()
+            if item is not None:
+                progress = UserChecklistProgress.objects.filter(
+                    user=request.user, item=item
+                ).first()
+                if progress:
+                    progress.delete()
+                    messages.success(request, f'"{item.title}" marked not done.')
+                else:
+                    UserChecklistProgress.objects.create(user=request.user, item=item)
+                    messages.success(request, f'"{item.title}" marked done.')
+        return redirect("disasters:checklist")
+
+    grouped = {}
+    for item in items:
+        grouped.setdefault(item.guide, []).append(item)
+    done = len(completed_ids.intersection({item.pk for item in items}))
+    total = len(items)
+    percent = round(done * 100 / total) if total else 0
+    return render(
+        request,
+        "disasters/checklist.html",
+        {
+            "groups": list(grouped.items()),
+            "completed_ids": completed_ids,
+            "done": done,
+            "total": total,
+            "percent": percent,
+        },
+    )
+
+
+@login_required
+def contact_list(request):
+    """All signed-in users see the directory grouped by emergency category."""
+    contacts = EmergencyContact.objects.select_related("user")
+    grouped = {value: [] for value, _label in ContactCategory.choices}
+    for contact in contacts:
+        grouped.setdefault(contact.category, []).append(contact)
+    contact_groups = [
+        (value, label, grouped.get(value, [])) for value, label in ContactCategory.choices
+    ]
+    return render(
+        request,
+        "disasters/contact_list.html",
+        {
+            "contact_groups": contact_groups,
+            "can_edit": request.user.has_perm("disasters.change_emergencycontact"),
+        },
+    )
+
+
+@login_required
+@permission_required("disasters.add_emergencycontact", raise_exception=True)
+def contact_create(request):
+    if request.method == "POST":
+        form = EmergencyContactForm(request.POST)
+        if form.is_valid():
+            contact = form.save()
+            messages.success(request, f'Contact "{contact.name}" created.')
+            return redirect("disasters:contact_list")
+    else:
+        form = EmergencyContactForm()
+    return render(request, "disasters/contact_form.html", {"form": form, "object": None})
+
+
+@login_required
+@permission_required("disasters.change_emergencycontact", raise_exception=True)
+def contact_update(request, pk):
+    contact = get_object_or_404(EmergencyContact, pk=pk)
+    if request.method == "POST":
+        form = EmergencyContactForm(request.POST, instance=contact)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Contact updated.")
+            return redirect("disasters:contact_list")
+    else:
+        form = EmergencyContactForm(instance=contact)
+    return render(request, "disasters/contact_form.html", {"form": form, "object": contact})
+
+
+@login_required
+@permission_required("disasters.delete_emergencycontact", raise_exception=True)
+def contact_delete(request, pk):
+    contact = get_object_or_404(EmergencyContact, pk=pk)
+    if request.method == "POST":
+        name = contact.name
+        contact.delete()
+        messages.success(request, f'Contact "{name}" deleted.')
+        return redirect("disasters:contact_list")
+    return render(
+        request, "disasters/contact_confirm_delete.html", {"contact": contact}
+    )
+
+
+@login_required
+def check_in(request):
+    """Safe / Need Help check-in; one row per user per active disaster."""
+    active_disasters = Disaster.objects.filter(status=DisasterStatus.ACTIVE)
+    if not active_disasters.exists():
+        return render(
+            request,
+            "disasters/check_in.html",
+            {"active_disasters": [], "unavailable": True, "counts": []},
+        )
+
+    if request.method == "POST":
+        form = CheckInForm(request.POST, active_disasters=active_disasters)
+        if form.is_valid():
+            data = form.cleaned_data
+            checkin, _created = SafetyCheckIn.objects.update_or_create(
+                user=request.user,
+                disaster=data["disaster"],
+                defaults={"status": data["status"], "note": data["note"]},
+            )
+            messages.success(
+                request, f'Check-in saved: {checkin.get_status_display()} for {checkin.disaster.name}.'
+            )
+            return redirect("disasters:check_in")
+    else:
+        form = CheckInForm(active_disasters=active_disasters)
+
+    counts = (
+        SafetyCheckIn.objects.values("disaster__name")
+        .annotate(
+            safe=Count("id", filter=Q(status=CheckInStatus.SAFE)),
+            need_help=Count("id", filter=Q(status=CheckInStatus.NEED_HELP)),
+        )
+        .order_by("disaster__name")
+    )
+    return render(
+        request,
+        "disasters/check_in.html",
+        {
+            "form": form,
+            "active_disasters": active_disasters,
+            "unavailable": False,
+            "counts": counts,
+            "is_admin": request.user.has_perm("disasters.view_safetycheckin"),
+        },
+    )
+
+
+def recovery_list(request):
+    """Public, newest-first list of published recovery updates."""
+    page_obj = _page(request, RecoveryUpdate.objects.select_related("disaster"), 10)
+    return render(
+        request,
+        "disasters/recovery_list.html",
+        {"page_obj": page_obj, "updates": page_obj.object_list},
+    )
+
+
+@login_required
+@permission_required("disasters.add_recoveryupdate", raise_exception=True)
+def recovery_create(request):
+    if request.method == "POST":
+        form = RecoveryUpdateForm(request.POST)
+        if form.is_valid():
+            update = form.save()
+            messages.success(request, f'Recovery update "{update.title}" published.')
+            return redirect("disasters:recovery_list")
+    else:
+        form = RecoveryUpdateForm()
+    return render(request, "disasters/recovery_form.html", {"form": form, "object": None})
+
+
+@login_required
+@permission_required("disasters.change_recoveryupdate", raise_exception=True)
+def recovery_update(request, pk):
+    update = get_object_or_404(RecoveryUpdate, pk=pk)
+    if request.method == "POST":
+        form = RecoveryUpdateForm(request.POST, instance=update)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Recovery update updated.")
+            return redirect("disasters:recovery_list")
+    else:
+        form = RecoveryUpdateForm(instance=update)
+    return render(request, "disasters/recovery_form.html", {"form": form, "object": update})
+
+
+@login_required
+@permission_required("disasters.delete_recoveryupdate", raise_exception=True)
+def recovery_delete(request, pk):
+    update = get_object_or_404(RecoveryUpdate, pk=pk)
+    if request.method == "POST":
+        title = update.title
+        update.delete()
+        messages.success(request, f'Recovery update "{title}" deleted.')
+        return redirect("disasters:recovery_list")
+    return render(request, "disasters/recovery_confirm_delete.html", {"update": update})
