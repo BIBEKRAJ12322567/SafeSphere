@@ -1,10 +1,14 @@
+from io import StringIO
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
-from django.test import TestCase
+from django.core.management.base import CommandError
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from config.choices import Role
+from resources.models import VolunteerProfile
 
 from .forms import SignUpForm
 from .models import Profile
@@ -208,3 +212,74 @@ class AuthViewsTests(TestCase):
         self.assertEqual(response.url, "/")
         protected = self.client.get(reverse("core:dashboard"))
         self.assertEqual(protected.status_code, 302)
+
+
+@override_settings(
+    DEBUG=True,
+    SEED_ADMIN_USERNAME="seed_admin",
+    SEED_ADMIN_EMAIL="seed@example.com",
+    SEED_ADMIN_PASSWORD="SeedPass123!",
+)
+class SeedDemoDataTests(TestCase):
+    MODELS = (
+        User,
+        Profile,
+        Group,
+    )
+
+    def _counts(self):
+        from disasters.models import (
+            ChecklistItem,
+            Disaster,
+            EmergencyContact,
+            RecoveryUpdate,
+            SafetyGuide,
+        )
+        from reports.models import DamageReport, EmergencyReport, HazardReport, HelpRequest
+        from resources.models import Resource, VolunteerProfile, VolunteerTask
+
+        models = (
+            User,
+            Disaster,
+            SafetyGuide,
+            ChecklistItem,
+            EmergencyContact,
+            RecoveryUpdate,
+            Resource,
+            EmergencyReport,
+            HelpRequest,
+            HazardReport,
+            DamageReport,
+            VolunteerProfile,
+            VolunteerTask,
+        )
+        return {model.__name__: model.objects.count() for model in models}
+
+    def test_seed_is_idempotent(self):
+        first_output = StringIO()
+        call_command("seed_demo_data", verbosity=0, stdout=first_output)
+        first = self._counts()
+        self.assertGreater(first["Disaster"], 0)
+        self.assertIn("Password for demo_citizen:", first_output.getvalue())
+        self.assertNotIn("SeedPass123!", first_output.getvalue())
+
+        second_output = StringIO()
+        call_command("seed_demo_data", verbosity=0, stdout=second_output)
+        self.assertEqual(self._counts(), first)
+        self.assertNotIn("Password for demo_citizen:", second_output.getvalue())
+
+        admin = User.objects.get(username="seed_admin")
+        self.assertTrue(admin.is_staff)
+        self.assertTrue(admin.is_superuser)
+        self.assertEqual(admin.email, "seed@example.com")
+        self.assertTrue(
+            User.objects.get(username="demo_citizen").groups.filter(name="Citizen").exists()
+        )
+        volunteer = User.objects.get(username="demo_volunteer")
+        self.assertTrue(volunteer.groups.filter(name="Volunteer").exists())
+        self.assertTrue(VolunteerProfile.objects.filter(user=volunteer).exists())
+
+    @override_settings(DEBUG=False)
+    def test_refuses_to_seed_when_debug_is_false(self):
+        with self.assertRaises(CommandError):
+            call_command("seed_demo_data", verbosity=0)
