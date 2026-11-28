@@ -27,8 +27,7 @@
     <a class="small" href="{% url 'reports:report_list' %}">View SOS reports</a>
   </div></div></div>
   <div class="col-6 col-lg-3"><div class="card dashboard-card text-center h-100"><div class="card-body">
-    <h3 class="display-6 mb-1">{{ counts.volunteers }}</h3><p class="text-muted mb-0">Volunteers</p>
-    <a class="small" href="{% url 'resources:resource_list' %}">View resources</a>
+    <h3 class="display-6 mb-1">{{ counts.volunteers }}</h3><p class="text-muted mb-0">Registered volunteers</p>
   </div></div></div>
   <div class="col-6 col-lg-3"><div class="card dashboard-card text-center h-100"><div class="card-body">
     <h3 class="display-6 mb-1">{{ counts.open_help }}</h3><p class="text-muted mb-0">Open help requests</p>
@@ -48,6 +47,13 @@
   <a class="btn btn-outline-primary" href="{% url 'resources:resource_list' %}">View resources</a>
   {% if is_volunteer or is_admin %}
   <a class="btn btn-outline-success" href="{% url 'resources:volunteer_task_list' %}">Open help requests</a>
+  {% endif %}
+  {% if show_volunteer_nav %}
+    {% if has_volunteer_profile %}
+    <a class="btn btn-outline-success" href="{% url 'resources:task_list_my' %}">My tasks</a>
+    {% else %}
+    <a class="btn btn-outline-success" href="{% url 'resources:volunteer_register' %}">Become a volunteer</a>
+    {% endif %}
   {% endif %}
 </div>
 

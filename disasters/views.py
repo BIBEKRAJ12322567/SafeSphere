@@ -277,7 +277,7 @@ def alert_delete(request, pk):
 
 
 # ---------------------------------------------------------------------------
-# Should-tier features (Phase 8 stage 2)
+# Should-tier features
 # ---------------------------------------------------------------------------
 
 @login_required

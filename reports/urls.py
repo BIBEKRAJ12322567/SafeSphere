@@ -5,7 +5,7 @@ from . import views
 app_name = "reports"
 
 urlpatterns = [
-    # Emergency reports. /reports/ is the index requested in Phase 6;
+    # Emergency reports. /reports/ is the main index;
     # /reports/mine/ and /reports/all/ are kept as aliases from URL_MAP.md.
     path("reports/", views.report_list, name="report_list"),
     path("reports/mine/", views.report_list, name="report_mine"),
