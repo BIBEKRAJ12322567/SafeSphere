@@ -1,5 +1,6 @@
 from io import StringIO
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.management import call_command
@@ -283,3 +284,43 @@ class SeedDemoDataTests(TestCase):
     def test_refuses_to_seed_when_debug_is_false(self):
         with self.assertRaises(CommandError):
             call_command("seed_demo_data", verbosity=0)
+
+    def test_seed_demo_data_with_existing_admin_preserves_password(self):
+        """Without --reset-admin-password, existing admin password is unchanged."""
+        with override_settings(SEED_ADMIN_PASSWORD="NewPass123!"):
+            admin = User.objects.create_user(
+                username=settings.SEED_ADMIN_USERNAME,
+                password="OldPass123!",
+                is_staff=True,
+                is_superuser=True,
+            )
+            original_password = admin.password
+            call_command("seed_demo_data", verbosity=0)
+            admin.refresh_from_db()
+            self.assertTrue(admin.check_password("OldPass123!"))
+            self.assertFalse(admin.check_password("NewPass123!"))
+
+    def test_seed_demo_data_with_reset_admin_password(self):
+        """With --reset-admin-password, existing admin password is reset."""
+        with override_settings(SEED_ADMIN_PASSWORD="NewPass123!"):
+            admin = User.objects.create_user(
+                username=settings.SEED_ADMIN_USERNAME,
+                password="OldPass123!",
+                is_staff=True,
+                is_superuser=True,
+            )
+            self.assertTrue(admin.check_password("OldPass123!"))
+            call_command("seed_demo_data", "--reset-admin-password", verbosity=0)
+            admin.refresh_from_db()
+            self.assertTrue(admin.check_password("NewPass123!"))
+            self.assertFalse(admin.check_password("OldPass123!"))
+
+    def test_seed_demo_data_with_reset_admin_password_and_missing_password_raises_error(self):
+        """With --reset-admin-password and empty SEED_ADMIN_PASSWORD, raises CommandError."""
+        with override_settings(SEED_ADMIN_PASSWORD=""):
+            with self.assertRaises(CommandError):
+                call_command(
+                    "seed_demo_data",
+                    "--reset-admin-password",
+                    verbosity=0,
+                )

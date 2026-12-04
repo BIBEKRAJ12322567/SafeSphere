@@ -53,7 +53,17 @@ SAMPLE = "[SAMPLE]"
 class Command(BaseCommand):
     help = "Load idempotent sample data for the demonstration (DEBUG=True only)."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--reset-admin-password",
+            action="store_true",
+            default=False,
+            help="Reset the admin password from SEED_ADMIN_PASSWORD even if the admin already exists.",
+        )
+
     def handle(self, *args, **options):
+        reset_admin_password = options.get("reset_admin_password", False)
+
         if not settings.DEBUG:
             raise CommandError(
                 "seed_demo_data is disabled when DEBUG=False. "
@@ -67,7 +77,9 @@ class Command(BaseCommand):
         call_command("setup_groups", verbosity=options.get("verbosity", 1))
         self.stdout.write("Seeding sample data (all records marked [SAMPLE])...")
 
-        admin, citizen, volunteer, volunteer_profile = self._seed_users()
+        admin, citizen, volunteer, volunteer_profile = self._seed_users(
+            reset_admin_password=reset_admin_password
+        )
         d_flood, d_fire = self._seed_disasters()
         self._seed_alerts(d_flood, d_fire)
         self._seed_guides_and_checklists()
@@ -95,7 +107,9 @@ class Command(BaseCommand):
     def _random_password(self):
         return secrets.token_urlsafe(12)
 
-    def _seed_users(self):
+    def _seed_users(self, reset_admin_password=False):
+        if reset_admin_password and not settings.SEED_ADMIN_PASSWORD:
+            raise CommandError("SEED_ADMIN_PASSWORD is not set.")
         admin, created = User.objects.get_or_create(
             username=settings.SEED_ADMIN_USERNAME,
             defaults={
@@ -110,6 +124,13 @@ class Command(BaseCommand):
             self.stdout.write(
                 f"Admin account created from SEED_ADMIN_* in .env: {admin.username}"
             )
+        else:
+            if reset_admin_password:
+                admin.set_password(settings.SEED_ADMIN_PASSWORD)
+                admin.save()
+                self.stdout.write(
+                    f"Admin password reset from SEED_ADMIN_* in .env: {admin.username}"
+                )
         admin.groups.add(Group.objects.get(name="Admin"))
 
         citizen, created = User.objects.get_or_create(

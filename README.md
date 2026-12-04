@@ -56,7 +56,7 @@ python manage.py runserver
 | `DEBUG` | `True` for development; `seed_demo_data` refuses to run when `False` |
 | `ALLOWED_HOSTS` | e.g. `127.0.0.1,localhost` |
 | `TIME_ZONE` | `Asia/Kolkata` |
-| `SEED_ADMIN_USERNAME` / `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Admin account created by the seed command (`.env` only) |
+| `SEED_ADMIN_USERNAME` / `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Admin account created by the seed command (`.env` only). Run `seed_demo_data --reset-admin-password` to reset an existing admin's password from `SEED_ADMIN_PASSWORD`. |
 
 Demo Citizen and Volunteer passwords are **random, printed once** by `seed_demo_data`, and never stored in plain text. All seeded records are marked `[SAMPLE]`.
 
@@ -68,6 +68,7 @@ python manage.py makemigrations          # then migrate
 python manage.py migrate
 python manage.py setup_groups           # safe to re-run; removes stale permissions
 python manage.py seed_demo_data         # DEBUG=True only; idempotent
+python manage.py seed_demo_data --reset-admin-password  # reset admin password from .env even if admin already exists
 python manage.py test
 python manage.py runserver
 python manage.py runserver --insecure   # with DEBUG=False to test the 500 page
