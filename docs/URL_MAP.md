@@ -56,6 +56,7 @@ Admin-only views below are protected with `@login_required` plus `@permission_re
 | `/reports/sos/` | `reports:sos_create` | short SOS form | L | GET form + POST save; `is_sos=True`, critical |
 | `/reports/<int:pk>/` | `reports:report_detail` | report detail | L/A | GET; owner or admin, others 404 |
 | `/reports/<int:pk>/status/` | `reports:report_status` | change status | A | POST; forward transitions only |
+| `/photo/<str:kind>/<int:pk>/` | `reports:report_photo` | protected report photo | L | GET; `kind` is `emergency`, `hazard` or `damage`; owner or matching `view_` permission, others 404; replaces direct `/media/` serving (hardening change) |
 | `/help/` | `reports:help_list` | help list | L/V/A | GET; own for citizens, open for volunteers/admins |
 | `/help/new/` | `reports:help_create` | create help request | L | GET/POST |
 | `/help/<int:pk>/` | `reports:help_detail` | help detail | L/A | GET |
