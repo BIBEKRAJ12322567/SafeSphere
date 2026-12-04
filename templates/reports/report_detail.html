@@ -24,7 +24,7 @@
     {% if report.disaster %}<p><strong>Disaster:</strong> {{ report.disaster.name }}</p>{% endif %}
     <hr>
     <p>{{ report.description|linebreaks }}</p>
-    {% if report.photo %}<p><img src="{{ report.photo.url }}" alt="Photo for report {{ report.pk }}" class="img-fluid rounded" style="max-height:320px"></p>{% endif %}
+    {% if report.photo %}<p><img src="{% url 'reports:report_photo' kind='emergency' pk=report.pk %}" alt="Photo for report {{ report.pk }}" class="img-fluid rounded" style="max-height:320px"></p>{% endif %}
   </div>
 </div>
 

@@ -19,7 +19,7 @@
   {% if damage.disaster %}<p><strong>Disaster:</strong> {{ damage.disaster.name }}</p>{% endif %}
   <hr>
   <p>{{ damage.description|linebreaks }}</p>
-  {% if damage.photo %}<p><img src="{{ damage.photo.url }}" alt="Photo for damage {{ damage.pk }}" class="img-fluid rounded" style="max-height:320px"></p>{% endif %}
+  {% if damage.photo %}<p><img src="{% url 'reports:report_photo' kind='damage' pk=damage.pk %}" alt="Photo for damage {{ damage.pk }}" class="img-fluid rounded" style="max-height:320px"></p>{% endif %}
 </div></div>
 
 {% if is_admin and next_status %}

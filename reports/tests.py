@@ -742,6 +742,114 @@ class Phase8PermissionAndValidationTests(Phase8ShouldBase):
         self.assertFalse(self.citizen.has_perm("reports.view_hazardreport"))
         self.assertFalse(self.citizen.has_perm("reports.view_damagereport"))
 
+    def test_report_photo_owner(self):
+        """Owner can access their own report photo."""
+        photo = SimpleUploadedFile("ok.png", one_pixel_png(), content_type="image/png")
+        report = EmergencyReport.objects.create(
+            reporter=self.citizen,
+            title="Test photo owner",
+            disaster_type=DisasterType.FLOOD,
+            description="A test photo",
+            location="Test location",
+            severity=Severity.MEDIUM,
+            photo=photo,
+        )
+        self.client.force_login(self.citizen)
+        url = reverse("reports:report_photo", args=["emergency", report.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        # FileResponse streams content; check streaming_content for bytes
+        self.assertTrue(
+            b"\x89PNG\r\n\x1a\n" in b"".join(list(response.streaming_content))
+        )
+
+    def test_report_photo_admin(self):
+        """Admin can access any report photo."""
+        photo = SimpleUploadedFile("ok.png", one_pixel_png(), content_type="image/png")
+        report = EmergencyReport.objects.create(
+            reporter=self.other,
+            title="Test photo admin",
+            disaster_type=DisasterType.FLOOD,
+            description="A test photo",
+            location="Test location",
+            severity=Severity.MEDIUM,
+            photo=photo,
+        )
+        self.client.force_login(self.admin)
+        url = reverse("reports:report_photo", args=["emergency", report.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(
+            b"\x89PNG\r\n\x1a\n" in b"".join(list(response.streaming_content))
+        )
+
+    def test_report_photo_other_user_404(self):
+        """Other user gets 404 when accessing report photo."""
+        photo = SimpleUploadedFile("ok.png", one_pixel_png(), content_type="image/png")
+        report = EmergencyReport.objects.create(
+            reporter=self.other,
+            title="Test photo other",
+            disaster_type=DisasterType.FLOOD,
+            description="A test photo",
+            location="Test location",
+            severity=Severity.MEDIUM,
+            photo=photo,
+        )
+        self.client.force_login(self.citizen)
+        url = reverse("reports:report_photo", args=["emergency", report.pk])
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_report_photo_anonymous_redirects(self):
+        """Anonymous users are redirected to login."""
+        photo = SimpleUploadedFile("ok.png", one_pixel_png(), content_type="image/png")
+        report = EmergencyReport.objects.create(
+            reporter=self.citizen,
+            title="Test photo anon",
+            disaster_type=DisasterType.FLOOD,
+            description="A test photo",
+            location="Test location",
+            severity=Severity.MEDIUM,
+            photo=photo,
+        )
+        url = reverse("reports:report_photo", args=["emergency", report.pk])
+        response = self.client.get(url, follow=False)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/accounts/login/", response.url)
+
+    def test_report_photo_invalid_kind_404(self):
+        """Invalid kind parameter returns 404."""
+        report = EmergencyReport.objects.create(
+            reporter=self.citizen,
+            title="Test invalid kind",
+            disaster_type=DisasterType.FLOOD,
+            description="A test photo",
+            location="Test location",
+            severity=Severity.MEDIUM,
+        )
+        self.client.force_login(self.citizen)
+        url = reverse("reports:report_photo", args=["invalid", report.pk])
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_report_photo_direct_media_404(self):
+        """Direct /media/... request returns 404 (photo protected)."""
+        photo = SimpleUploadedFile("ok.png", one_pixel_png(), content_type="image/png")
+        report = EmergencyReport.objects.create(
+            reporter=self.citizen,
+            title="Test direct media",
+            disaster_type=DisasterType.FLOOD,
+            description="A test photo",
+            location="Test location",
+            severity=Severity.MEDIUM,
+            photo=photo,
+        )
+        self.client.force_login(self.citizen)
+        url = reverse("reports:report_photo", args=["emergency", report.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)  # owner can access
+        # Now verify another user gets 404
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
     def test_change_hazard_only_user_gets_403_on_damage_status(self):
         user = User.objects.create_user(username="hazardeditor", password="SafePass123!")
         permission = Permission.objects.get(

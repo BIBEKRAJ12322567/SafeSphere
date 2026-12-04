@@ -22,8 +22,6 @@ urlpatterns = [
 if settings.DEBUG and "debug_toolbar" in settings.INSTALLED_APPS:
     urlpatterns += [path("__debug__/", include("debug_toolbar.urls"))]
 
-urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-
 handler404 = core_views.error_404
 handler403 = core_views.error_403
 handler500 = core_views.error_500

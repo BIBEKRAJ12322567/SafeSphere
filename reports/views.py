@@ -3,7 +3,7 @@ from datetime import datetime, time, timedelta
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import Paginator
-from django.http import Http404
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -436,3 +436,47 @@ def damage_status(request, pk):
         damage.save(update_fields=["status", "updated_at"])
         messages.success(request, f"Damage report marked {damage.get_status_display()}.")
     return redirect("reports:damage_detail", pk=damage.pk)
+
+
+# ---------------------------------------------------------------------------
+# Protected report photos (NFR-S4)
+# ---------------------------------------------------------------------------
+
+_KIND_MODELS = {
+    "emergency": (EmergencyReport, "reports:report_detail"),
+    "hazard": (HazardReport, "reports:hazard_detail"),
+    "damage": (DamageReport, "reports:damage_detail"),
+}
+
+
+@login_required
+def report_photo(request, kind, pk):
+    """Serve a report photo only to the owner or a user with the matching view permission.
+
+    URL: /reports/photo/<kind>/<pk>/
+    - kind must be exactly "emergency", "hazard", or "damage" (else 404)
+    - Anonymous users → login redirect
+    - Owner or matching perm → FileResponse
+    - Everyone else → 404
+    """
+    kind = kind.lower()
+    model_cls, detail_name = _KIND_MODELS.get(kind, (None, None))
+    if model_cls is None:
+        raise Http404("No report matches this type.")
+
+    report = get_object_or_404(model_cls, pk=pk)
+
+    # Owner access
+    if report.reporter_id == request.user.pk:
+        pass  # allow
+    # Admin with matching view permission
+    elif request.user.has_perm(f"reports.view_{model_cls._meta.model_name}"):
+        pass  # allow
+    else:
+        raise Http404("No report matches this type for this user.")
+
+    # Stream the photo file
+    try:
+        return FileResponse(open(report.photo.path, "rb"))
+    except (FileNotFoundError, ValueError):
+        raise Http404("Report photo not found.")

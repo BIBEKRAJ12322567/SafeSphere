@@ -18,7 +18,7 @@
   <p><strong>District:</strong> {{ hazard.get_district_display }} · <strong>Location:</strong> {{ hazard.location }}</p>
   <hr>
   <p>{{ hazard.description|linebreaks }}</p>
-  {% if hazard.photo %}<p><img src="{{ hazard.photo.url }}" alt="Photo for hazard {{ hazard.pk }}" class="img-fluid rounded" style="max-height:320px"></p>{% endif %}
+  {% if hazard.photo %}<p><img src="{% url 'reports:report_photo' kind='hazard' pk=hazard.pk %}" alt="Photo for hazard {{ hazard.pk }}" class="img-fluid rounded" style="max-height:320px"></p>{% endif %}
 </div></div>
 
 {% if is_admin and next_statuses %}

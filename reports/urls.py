@@ -28,4 +28,6 @@ urlpatterns = [
     path("damage/new/", views.damage_create, name="damage_create"),
     path("damage/<int:pk>/", views.damage_detail, name="damage_detail"),
     path("damage/<int:pk>/status/", views.damage_status, name="damage_status"),
+    # Protected report photos (NFR-S4)
+    path("photo/<str:kind>/<int:pk>/", views.report_photo, name="report_photo"),
 ]
