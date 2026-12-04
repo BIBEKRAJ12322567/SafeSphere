@@ -39,7 +39,6 @@ A query-free 500 page was already achieved in Phase 8 stage 1: `core.views.error
 **Verification in Phase 9:** `assertNumQueries(0)` around the handler under `@override_settings(DEBUG=False)`, plus a test that both the 404 and 500 pages render with no traceback.
 
 ## 5. Manual walkthrough: custom 404 and 500 with `DEBUG=False`
-
 1. Edit `.env`: set `DEBUG=False` and `ALLOWED_HOSTS=127.0.0.1,localhost`.
 2. Start the server with static files still served: `python manage.py runserver --insecure`.
 3. Visit `http://127.0.0.1:8000/definitely-not-a-page/` — the custom `404.html` should appear with a link home.
@@ -47,3 +46,7 @@ A query-free 500 page was already achieved in Phase 8 stage 1: `core.views.error
 5. Restore `DEBUG=True` in `.env` for normal development.
 
 The automated equivalent uses `@override_settings(DEBUG=False, ALLOWED_HOSTS=[...])` and the test client, so the walkthrough is not required to verify the handlers.
+
+## 6. Dashboard panel visibility (hardening change)
+
+This is a hardening change, not a bug fix. The "Five most recent emergency reports" panel on the dashboard is now shown only to Admin users. Other users still see "Your reports". Covered by tests in `core/tests.py`.

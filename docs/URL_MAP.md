@@ -7,7 +7,7 @@ Frozen URL patterns. Names (`app:name`) and paths must not be renamed (NFR-M2). 
 | Path | Name | View | Access | Method / notes |
 | --- | --- | --- | --- | --- |
 | `/` | `core:home` | home | P | GET; public landing page |
-| `/dashboard/` | `core:dashboard` | dashboard | L | GET; four ORM counts, SOS count |
+| `/dashboard/` | `core:dashboard` | dashboard | L | GET; four ORM counts, SOS count; recent-reports panel shown to Admin only |
 | `/accounts/signup/` | `accounts:signup` | signup | P | GET/POST; role Citizen or Volunteer only |
 | `/accounts/login/` | `accounts:login` | login | P | GET/POST; Django `LoginView` |
 | `/accounts/logout/` | `accounts:logout` | logout | L | POST preferred; Django `LogoutView` |

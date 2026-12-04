@@ -292,6 +292,19 @@ class Phase8DashboardTests(TestCase):
         self.assertIn("ADMIN_SEES_THIS_PENDING", pending_titles)
         self.assertIn("OTHER_USER_SECRET_REPORT", pending_titles)
 
+    def test_recent_reports_panel_hidden_for_citizen(self):
+        self.make_report(self.other, "OTHER_PANEL_REPORT")
+        self.client.force_login(self.citizen)
+        response = self.client.get(reverse("core:dashboard"))
+        self.assertNotContains(response, "Five most recent emergency reports")
+        self.assertNotContains(response, "OTHER_PANEL_REPORT")
+        self.assertContains(response, "Your reports")
+
+    def test_recent_reports_panel_visible_for_admin(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("core:dashboard"))
+        self.assertContains(response, "Five most recent emergency reports")
+
     def test_home_shows_counts_only_not_personal_data(self):
         self.make_report(self.citizen, "PRIVATE_REPORT_TITLE")
         response = self.client.get(reverse("core:home"))

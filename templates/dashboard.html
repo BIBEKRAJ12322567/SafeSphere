@@ -71,6 +71,7 @@
       {% endfor %}
     </ul>
   </div>
+  {% if is_admin %}
   <div class="col-lg-6">
     <h2 class="h5">Five most recent emergency reports</h2>
     <ul class="list-group">
@@ -86,8 +87,8 @@
       {% endfor %}
     </ul>
   </div>
+  {% endif %}
 </div>
-
 {% if is_admin %}
 <div class="row g-4 mt-4">
   <div class="col-lg-6">
