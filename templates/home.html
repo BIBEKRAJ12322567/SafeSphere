@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load status_badges %}
 
 {% block title %}Home | {{ site_name }}{% endblock %}
 
@@ -93,6 +94,22 @@
     </div>
   </div>
 </div>
+
+<h2 class="h4 mb-3">Latest alerts</h2>
+<ul class="list-group panel-list">
+  {% for alert in recent_alerts %}
+  <li class="list-group-item d-flex justify-content-between align-items-center">
+    <a href="{% url 'disasters:alert_detail' pk=alert.pk %}">{{ alert.title }}</a>
+    <span class="d-flex align-items-center gap-2">
+      {{ alert.severity|status_badge }}
+      <span class="small text-muted">{{ alert.created_at|timesince }} ago</span>
+    </span>
+  </li>
+  {% empty %}
+  <li class="list-group-item text-muted">No active alerts right now.</li>
+  {% endfor %}
+</ul>
+<a href="{% url 'disasters:alert_list' %}">All alerts</a>
 
 <h2 class="h4 mb-3">Quick links</h2>
 <div class="list-group home-quick-links">
