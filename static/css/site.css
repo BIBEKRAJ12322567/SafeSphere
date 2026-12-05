@@ -380,3 +380,107 @@ form input[type="checkbox"], form input[type="radio"] {
     transition: none !important;
   }
 }
+
+.list-group {
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-outline-subtle);
+  border-radius: var(--radius);
+}
+
+.list-group > .list-group-item {
+  background-color: var(--color-surface-card);
+  border-color: var(--color-outline-subtle);
+  border-left: 0;
+  border-right: 0;
+}
+
+.list-group > .list-group-item:first-child {
+  border-top: 0;
+}
+
+.list-group > .list-group-item:last-child {
+  border-bottom: 0;
+}
+
+.list-group-item-action {
+  transition: background-color 120ms ease-out;
+}
+
+.list-group-item-action:hover {
+  background-color: var(--color-primary-container);
+}
+
+.card {
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-outline-subtle);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 3px rgba(18, 48, 74, 0.08);
+}
+
+.table thead th {
+  background-color: var(--color-surface-muted);
+  font-size: 12px;
+  letter-spacing: 0.2px;
+  text-transform: uppercase;
+}
+
+.table > :not(caption) > * > * {
+  border-color: var(--color-outline-subtle);
+}
+
+.badge {
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+}
+
+.form-control,
+.form-select,
+form input:not([type="submit"]):not([type="button"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
+form select,
+form textarea {
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.75rem;
+}
+
+.form-control:focus,
+.form-select:focus,
+form input:not([type="submit"]):not([type="button"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):focus,
+form select:focus,
+form textarea:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px rgba(15, 123, 138, 0.2);
+}
+
+label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.field-error {
+  color: var(--color-severity-high);
+}
+
+.field-error::before {
+  content: "\f333";
+  font-family: "bootstrap-icons";
+  font-size: 0.875em;
+  margin-right: var(--space-xs);
+}
+
+.pagination .page-link {
+  color: var(--color-primary);
+}
+
+.pagination .page-item.active .page-link {
+  background-color: var(--color-primary);
+}
+
+.dashboard-card {
+  border-top-color: var(--color-primary);
+}
+
+.btn {
+  font-weight: 600;
+  border-radius: var(--radius);
+}
