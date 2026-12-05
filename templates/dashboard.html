@@ -1,36 +1,57 @@
 {% extends "base.html" %}
 {% load status_badges %}
+{% load static %}
 
 {% block title %}Dashboard | {{ site_name }}{% endblock %}
 
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
   <div>
-    <h1 class="h3 mb-1">Dashboard</h1>
+    <h1 class="h3 mb-1"><i class="bi bi-clipboard-check me-2 small" aria-hidden="true"></i>Dashboard</h1>
     <p class="text-muted mb-0">Welcome back, {{ user.username }}.</p>
   </div>
   <a class="btn btn-danger fw-bold sos-button" href="{% url 'reports:sos_create' %}">Send SOS</a>
 </div>
 
-<h2 class="h5 mb-3">Live statistics</h2>
+<h2 class="h5 mb-3"><i class="bi bi-clipboard-check me-2 small" aria-hidden="true"></i>Live statistics</h2>
 <div class="row g-3 mb-4">
-  <div class="col-6 col-lg-3"><div class="card dashboard-card text-center h-100"><div class="card-body">
-    <h3 class="display-6 mb-1">{{ counts.active_alerts }}</h3><p class="text-muted mb-0">Active alerts</p>
+  <div class="col-6 col-lg-3"><div class="card stat-tile text-center h-100"><div class="card-body">
+    <div class="d-flex align-items-center justify-content-center gap-2 mb-2">
+      <i class="bi bi-bell stat-tile-icon" aria-hidden="true"></i>
+      <h3 class="stat-tile-number mb-0">{{ counts.active_alerts }}</h3>
+    </div>
+    <p class="text-muted mb-0">Active alerts</p>
     <a class="small" href="{% url 'disasters:alert_list' %}">View alerts</a>
   </div></div></div>
-  <div class="col-6 col-lg-3"><div class="card dashboard-card text-center h-100"><div class="card-body">
-    <h3 class="display-6 mb-1">{{ counts.total_reports }}</h3><p class="text-muted mb-0">Emergency reports</p>
+  <div class="col-6 col-lg-3"><div class="card stat-tile text-center h-100"><div class="card-body">
+    <div class="d-flex align-items-center justify-content-center gap-2 mb-2">
+      <i class="bi bi-file-earmark-text stat-tile-icon" aria-hidden="true"></i>
+      <h3 class="stat-tile-number mb-0">{{ counts.total_reports }}</h3>
+    </div>
+    <p class="text-muted mb-0">Emergency reports</p>
     <a class="small" href="{% url 'reports:report_list' %}">View reports</a>
   </div></div></div>
-  <div class="col-6 col-lg-3"><div class="card dashboard-card border-danger text-center h-100"><div class="card-body">
-    <h3 class="display-6 mb-1 text-danger">{{ counts.sos_reports }}</h3><p class="text-muted mb-0">SOS reports</p>
+  <div class="col-6 col-lg-3"><div class="card stat-tile stat-tile-sos text-center h-100"><div class="card-body">
+    <div class="d-flex align-items-center justify-content-center gap-2 mb-2">
+      <i class="bi bi-exclamation-circle stat-tile-icon" aria-hidden="true"></i>
+      <h3 class="stat-tile-number mb-0">{{ counts.sos_reports }}</h3>
+    </div>
+    <p class="text-muted mb-0">SOS reports</p>
     <a class="small" href="{% url 'reports:report_list' %}">View SOS reports</a>
   </div></div></div>
-  <div class="col-6 col-lg-3"><div class="card dashboard-card text-center h-100"><div class="card-body">
-    <h3 class="display-6 mb-1">{{ counts.volunteers }}</h3><p class="text-muted mb-0">Registered volunteers</p>
+  <div class="col-6 col-lg-3"><div class="card stat-tile text-center h-100"><div class="card-body">
+    <div class="d-flex align-items-center justify-content-center gap-2 mb-2">
+      <i class="bi bi-people stat-tile-icon" aria-hidden="true"></i>
+      <h3 class="stat-tile-number mb-0">{{ counts.volunteers }}</h3>
+    </div>
+    <p class="text-muted mb-0">Registered volunteers</p>
   </div></div></div>
-  <div class="col-6 col-lg-3"><div class="card dashboard-card text-center h-100"><div class="card-body">
-    <h3 class="display-6 mb-1">{{ counts.open_help }}</h3><p class="text-muted mb-0">Open help requests</p>
+  <div class="col-6 col-lg-3"><div class="card stat-tile text-center h-100"><div class="card-body">
+    <div class="d-flex align-items-center justify-content-center gap-2 mb-2">
+      <i class="bi bi-life-preserver stat-tile-icon" aria-hidden="true"></i>
+      <h3 class="stat-tile-number mb-0">{{ counts.open_help }}</h3>
+    </div>
+    <p class="text-muted mb-0">Open help requests</p>
     <a class="small" href="{% url 'reports:help_list' %}">View requests</a>
   </div></div></div>
 </div>
@@ -39,7 +60,7 @@
   <strong>SOS reports: {{ counts.sos_reports }}</strong> — critical emergencies are highlighted first.
 </div>
 
-<h2 class="h5 mb-3">Quick access</h2>
+<h2 class="h5 mb-3"><i class="bi bi-tools me-2 small" aria-hidden="true"></i>Quick access</h2>
 <div class="d-flex flex-wrap gap-2 mb-4">
   <a class="btn btn-outline-primary" href="{% url 'reports:report_create' %}">Report an emergency</a>
   <a class="btn btn-outline-danger" href="{% url 'reports:sos_create' %}">Send SOS</a>
@@ -59,8 +80,8 @@
 
 <div class="row g-4">
   <div class="col-lg-6">
-    <h2 class="h5">Five most recent alerts</h2>
-    <ul class="list-group">
+    <h2 class="h5"><i class="bi bi-bell me-2 small" aria-hidden="true"></i>Five most recent alerts</h2>
+    <ul class="list-group panel-list">
       {% for alert in recent_alerts %}
       <li class="list-group-item d-flex justify-content-between align-items-center">
         <a href="{% url 'disasters:alert_detail' pk=alert.pk %}">{{ alert.title }}</a>
@@ -73,8 +94,27 @@
   </div>
   {% if is_admin %}
   <div class="col-lg-6">
-    <h2 class="h5">Five most recent emergency reports</h2>
-    <ul class="list-group">
+    <div class="card mb-4">
+      <div class="card-body">
+        <h2 class="h5 card-title"><i class="bi bi-clipboard-check me-2 small" aria-hidden="true"></i>Live statistics chart</h2>
+        <canvas id="dash-chart" height="140" aria-label="Bar chart of live statistics" role="img"></canvas>
+        <div class="table-responsive mt-3">
+          <table class="table table-sm small mb-0">
+            <thead><tr><th scope="col">Statistic</th><th scope="col">Count</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Active alerts</th><td>{{ counts.active_alerts }}</td></tr>
+              <tr><th scope="row">Emergency reports</th><td>{{ counts.total_reports }}</td></tr>
+              <tr><th scope="row">SOS reports</th><td>{{ counts.sos_reports }}</td></tr>
+              <tr><th scope="row">Volunteers</th><td>{{ counts.volunteers }}</td></tr>
+              <tr><th scope="row">Open help requests</th><td>{{ counts.open_help }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    {{ counts|json_script:"dash-counts" }}
+    <h2 class="h5"><i class="bi bi-file-earmark-text me-2 small" aria-hidden="true"></i>Five most recent emergency reports</h2>
+    <ul class="list-group panel-list">
       {% for report in recent_reports %}
       <li class="list-group-item d-flex justify-content-between align-items-center">
         <a href="{% url 'reports:report_detail' pk=report.pk %}">
@@ -92,8 +132,8 @@
 {% if is_admin %}
 <div class="row g-4 mt-4">
   <div class="col-lg-6">
-    <h2 class="h5">Pending reports (all users)</h2>
-    <ul class="list-group">
+    <h2 class="h5"><i class="bi bi-file-earmark-text me-2 small" aria-hidden="true"></i>Pending reports (all users)</h2>
+    <ul class="list-group panel-list">
       {% for report in pending_reports %}
       <li class="list-group-item">
         {% if report.is_sos %}<span class="badge bg-danger">SOS</span>{% endif %}
@@ -106,8 +146,8 @@
     </ul>
   </div>
   <div class="col-lg-6">
-    <h2 class="h5">Pending help requests (all users)</h2>
-    <ul class="list-group">
+    <h2 class="h5"><i class="bi bi-clipboard-check me-2 small" aria-hidden="true"></i>Pending help requests (all users)</h2>
+    <ul class="list-group panel-list">
       {% for help_request in pending_requests %}
       <li class="list-group-item">
         <a href="{% url 'reports:help_detail' pk=help_request.pk %}">{{ help_request.get_category_display }} at {{ help_request.get_district_display|default:"—" }}</a>
@@ -122,8 +162,8 @@
 {% else %}
 <div class="row g-4 mt-4">
   <div class="col-lg-6">
-    <h2 class="h5">Your reports</h2>
-    <ul class="list-group">
+    <h2 class="h5"><i class="bi bi-file-earmark-text me-2 small" aria-hidden="true"></i>Your reports</h2>
+    <ul class="list-group panel-list">
       {% for report in own_reports %}
       <li class="list-group-item"><a href="{% url 'reports:report_detail' pk=report.pk %}">{{ report.title }}</a> {{ report.status|status_badge }}</li>
       {% empty %}
@@ -132,8 +172,8 @@
     </ul>
   </div>
   <div class="col-lg-6">
-    <h2 class="h5">Your requests</h2>
-    <ul class="list-group">
+    <h2 class="h5"><i class="bi bi-clipboard-check me-2 small" aria-hidden="true"></i>Your requests</h2>
+    <ul class="list-group panel-list">
       {% for help_request in own_requests %}
       <li class="list-group-item"><a href="{% url 'reports:help_detail' pk=help_request.pk %}">{{ help_request.get_category_display }} help</a> {{ help_request.status|status_badge }}</li>
       {% empty %}
@@ -146,8 +186,8 @@
 
 <div class="row g-4 mt-4">
   <div class="col-lg-6">
-    <h2 class="h5">Latest recovery updates</h2>
-    <ul class="list-group">
+    <h2 class="h5"><i class="bi bi-arrow-repeat me-2 small" aria-hidden="true"></i>Latest recovery updates</h2>
+    <ul class="list-group panel-list">
       {% for update in recent_updates %}
       <li class="list-group-item">
         <strong>{{ update.title }}</strong>
@@ -160,19 +200,27 @@
   </div>
   {% if is_admin %}
   <div class="col-lg-6">
-    <h2 class="h5">Open reports needing attention</h2>
+    <h2 class="h5"><i class="bi bi-tools me-2 small" aria-hidden="true"></i>Open reports needing attention</h2>
     <div class="d-flex gap-3">
-      <div class="card dashboard-card text-center flex-fill"><div class="card-body">
-        <h3 class="display-6 mb-1">{{ admin_counts.open_hazards }}</h3><p class="text-muted mb-0">Open hazards</p>
+      <div class="card stat-tile text-center flex-fill"><div class="card-body">
+        <div class="d-flex align-items-center justify-content-center gap-2 mb-2">
+          <i class="bi bi-cone-striped stat-tile-icon" aria-hidden="true"></i>
+          <h3 class="stat-tile-number mb-0">{{ admin_counts.open_hazards }}</h3>
+        </div>
+        <p class="text-muted mb-0">Open hazards</p>
         <a class="small" href="{% url 'reports:hazard_list' %}">View hazards</a>
       </div></div>
-      <div class="card dashboard-card text-center flex-fill"><div class="card-body">
-        <h3 class="display-6 mb-1">{{ admin_counts.open_damages }}</h3><p class="text-muted mb-0">Open damage reports</p>
+      <div class="card stat-tile text-center flex-fill"><div class="card-body">
+        <div class="d-flex align-items-center justify-content-center gap-2 mb-2">
+          <i class="bi bi-house-exclamation stat-tile-icon" aria-hidden="true"></i>
+          <h3 class="stat-tile-number mb-0">{{ admin_counts.open_damages }}</h3>
+        </div>
+        <p class="text-muted mb-0">Open damage reports</p>
         <a class="small" href="{% url 'reports:damage_list' %}">View damage</a>
       </div></div>
     </div>
 
-    <h2 class="h5 mt-4">Check-ins per disaster</h2>
+    <h2 class="h5 mt-4"><i class="bi bi-clipboard-check me-2 small" aria-hidden="true"></i>Check-ins per disaster</h2>
     <div class="table-responsive">
       <table class="table table-sm table-striped">
         <thead><tr><th>Disaster</th><th>Safe</th><th>Need Help</th></tr></thead>
@@ -192,4 +240,27 @@
   </div>
   {% endif %}
 </div>
+{% endblock %}
+
+{% block extra_js %}
+{% if is_admin %}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script>
+  const chartCounts = JSON.parse(document.getElementById("dash-counts").textContent);
+  new Chart(document.getElementById("dash-chart"), {
+    type: "bar",
+    data: {
+      labels: ["Active alerts", "Emergency reports", "SOS reports", "Volunteers", "Open help requests"],
+      datasets: [{
+        data: [chartCounts.active_alerts, chartCounts.total_reports, chartCounts.sos_reports, chartCounts.volunteers, chartCounts.open_help],
+        backgroundColor: ["#12304A", "#12304A", "#C62828", "#12304A", "#12304A"]
+      }]
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+  });
+</script>
+{% endif %}
 {% endblock %}

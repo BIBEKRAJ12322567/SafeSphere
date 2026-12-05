@@ -267,6 +267,23 @@ main, .container.py-4 { flex: 1 0 auto; }
   border-bottom: 0;
 }
 
+.panel-list {
+  overflow: hidden;
+  background-color: var(--color-surface-card);
+  border: 1px solid var(--color-outline-subtle);
+  border-radius: var(--radius);
+}
+
+.panel-list .list-group-item {
+  background-color: var(--color-surface-card);
+  border: 0;
+  border-bottom: 1px solid var(--color-outline-subtle);
+}
+
+.panel-list .list-group-item:last-child {
+  border-bottom: 0;
+}
+
 .alert-banner { border-radius: 0; }
 
 footer { flex-shrink: 0; }
