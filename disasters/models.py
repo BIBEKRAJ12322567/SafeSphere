@@ -210,3 +210,38 @@ class RecoveryUpdate(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class MissingPerson(models.Model):
+    """Missing person notice posted during an emergency."""
+
+    reporter = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="missing_person_notices",
+    )
+    disaster = models.ForeignKey(
+        Disaster,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="missing_persons",
+    )
+    full_name = models.CharField(max_length=150)
+    age = models.PositiveIntegerField(null=True, blank=True)
+    district = models.CharField(max_length=60, choices=PUNJAB_DISTRICTS)
+    last_seen_location = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    contact_phone = models.CharField(
+        max_length=15, validators=[validate_phone_number], blank=True
+    )
+    is_found = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["is_found", "-created_at", "-pk"]
+
+    def __str__(self):
+        status = "Found" if self.is_found else "Missing"
+        return f"{self.full_name} ({status})"

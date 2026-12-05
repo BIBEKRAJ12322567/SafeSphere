@@ -1,10 +1,15 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Report a hazard | {{ site_name }}{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center"><div class="col-lg-8">
   <h1 class="h3 mb-3">Report a hazard</h1>
+  <div class="mb-3">
+    <button type="button" id="btn-use-gps" class="btn btn-outline-secondary btn-sm">Use My Current Location (GPS)</button>
+    <span id="gps-status" class="small text-muted ms-2"></span>
+  </div>
   <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
     {% for field in form %}
@@ -20,3 +25,4 @@
   <p class="text-muted small mt-3">JPG or PNG only, up to 5 MB.</p>
 </div></div>
 {% endblock %}
+{% block extra_js %}<script src="{% static 'js/gps.js' %}"></script>{% endblock %}

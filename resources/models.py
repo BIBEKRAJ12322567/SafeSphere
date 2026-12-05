@@ -26,6 +26,7 @@ class Resource(models.Model):
         default=ResourceAvailability.AVAILABLE,
     )
     capacity = models.PositiveIntegerField(null=True, blank=True)
+    occupied_capacity = models.PositiveIntegerField(default=0)
     # Nullable from the first migration so the conditional Phase 9 map adds no migration.
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
@@ -37,6 +38,40 @@ class Resource(models.Model):
         indexes = [
             models.Index(fields=["resource_type", "district"], name="resource_type_district_idx")
         ]
+
+    @property
+    def available_capacity(self):
+        if self.capacity is None:
+            return None
+        return max(0, self.capacity - self.occupied_capacity)
+
+    @property
+    def occupancy_percent(self):
+        if not self.capacity:
+            return 0
+        return min(100, int(round((self.occupied_capacity / self.capacity) * 100)))
+
+    @property
+    def occupancy_label(self):
+        if not self.capacity:
+            return self.get_availability_status_display()
+        pct = self.occupancy_percent
+        if pct >= 100:
+            return "Full"
+        if pct >= 75:
+            return "Filling Fast"
+        return "Available"
+
+    def sync_availability_from_capacity(self):
+        """Update availability_status automatically based on capacity vs occupied_capacity."""
+        if not self.capacity:
+            return
+        if self.occupied_capacity >= self.capacity:
+            self.availability_status = ResourceAvailability.FULL
+        elif self.occupied_capacity / self.capacity >= 0.75:
+            self.availability_status = ResourceAvailability.LIMITED
+        else:
+            self.availability_status = ResourceAvailability.AVAILABLE
 
     def __str__(self):
         return f"{self.name} ({self.get_resource_type_display()})"

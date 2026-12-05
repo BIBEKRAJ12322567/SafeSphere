@@ -18,7 +18,21 @@
 </div>
 
 <div class="card"><div class="card-body">
-  <p>{{ resource.availability_status|status_badge }}{% if resource.capacity != None %} <span class="badge bg-light text-dark border">Capacity: {{ resource.capacity }}</span>{% endif %}</p>
+  <p>{{ resource.availability_status|status_badge }}{% if resource.capacity != None %} <span class="badge bg-light text-dark border">Capacity: {{ resource.capacity }}</span> <span class="badge bg-light text-dark border">{{ resource.occupied_capacity }}/{{ resource.capacity }} occupied · {{ resource.available_capacity }} spots left ({{ resource.occupancy_label }})</span>{% endif %}</p>
+  {% if resource.capacity %}
+  <div class="progress mb-3" style="height: 10px; max-width: 360px;" aria-label="Occupancy">
+    <div class="progress-bar {% if resource.occupancy_percent >= 100 %}bg-danger{% elif resource.occupancy_percent >= 75 %}bg-warning{% else %}bg-success{% endif %}"
+         role="progressbar" style="width: {{ resource.occupancy_percent }}%;"
+         aria-valuenow="{{ resource.occupancy_percent }}" aria-valuemin="0" aria-valuemax="100"></div>
+  </div>
+  {% endif %}
+  {% if can_adjust_occupancy and resource.capacity != None %}
+  <form method="post" action="{% url 'resources:resource_adjust_occupancy' pk=resource.pk %}" class="mb-3 d-flex gap-2">
+    {% csrf_token %}
+    <button type="submit" name="action" value="dec" class="btn btn-sm btn-outline-secondary">-1 Check-out</button>
+    <button type="submit" name="action" value="inc" class="btn btn-sm btn-outline-primary">+1 Check-in</button>
+  </form>
+  {% endif %}
   <p><strong>Address:</strong> {{ resource.address }}</p>
   <p><strong>Contact:</strong> {{ resource.contact_number }}</p>
   <p><strong>Notes:</strong> {{ resource.availability_notes|default:"—" }}</p>

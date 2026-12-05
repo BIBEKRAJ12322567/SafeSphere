@@ -60,8 +60,23 @@
         <h2 class="h5"><a href="{% url 'resources:resource_detail' pk=resource.pk %}">{{ resource.name }}</a></h2>
         <p class="mb-1 small text-muted">{{ resource.get_resource_type_display }} · {{ resource.get_district_display }}</p>
         <p class="mb-2">{{ resource.address }}</p>
-        <p class="mb-2">{{ resource.availability_status|status_badge }}{% if resource.capacity != None %} <span class="badge bg-light text-dark border">Capacity: {{ resource.capacity }}</span>{% endif %}</p>
+        <p class="mb-2">{{ resource.availability_status|status_badge }}{% if resource.capacity != None %} <span class="badge bg-light text-dark border">{{ resource.occupied_capacity }}/{{ resource.capacity }} occupied ({{ resource.occupancy_label }})</span>{% endif %}</p>
+        {% if resource.capacity %}
+        <div class="progress mb-2" style="height: 8px;" aria-label="Occupancy">
+          <div class="progress-bar {% if resource.occupancy_percent >= 100 %}bg-danger{% elif resource.occupancy_percent >= 75 %}bg-warning{% else %}bg-success{% endif %}"
+               role="progressbar" style="width: {{ resource.occupancy_percent }}%;"
+               aria-valuenow="{{ resource.occupancy_percent }}" aria-valuemin="0" aria-valuemax="100"></div>
+        </div>
+        {% endif %}
         <p class="mb-0 small"><strong>Contact:</strong> {{ resource.contact_number }}</p>
+        {% if can_adjust_occupancy and resource.capacity != None %}
+        <form method="post" action="{% url 'resources:resource_adjust_occupancy' pk=resource.pk %}" class="mt-2 d-flex gap-1">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit" name="action" value="dec" class="btn btn-sm btn-outline-secondary" title="Decrease occupancy">-1</button>
+          <button type="submit" name="action" value="inc" class="btn btn-sm btn-outline-primary" title="Increase occupancy">+1</button>
+        </form>
+        {% endif %}
       </div>
     </div>
   </div>

@@ -1,9 +1,10 @@
+import csv
 from datetime import datetime, time, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import Paginator
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -146,6 +147,8 @@ def sos_create(request):
                 description=data["description"] or "SOS",
                 severity=Severity.CRITICAL,
                 contact_phone=data["contact_phone"],
+                latitude=data.get("latitude"),
+                longitude=data.get("longitude"),
                 is_sos=True,
                 status=EmergencyReportStatus.PENDING,
             )
@@ -169,6 +172,16 @@ def report_status(request, pk):
     else:
         report.status = target
         report.save(update_fields=["status", "updated_at"])
+        from django.urls import reverse
+        from core.models import notify_user
+
+        notify_user(
+            report.reporter,
+            f"Emergency Report #{report.pk} updated",
+            f"Status changed to {report.get_status_display()}.",
+            link=reverse("reports:report_detail", kwargs={"pk": report.pk}),
+            level="info",
+        )
         messages.success(request, f"Report marked {report.get_status_display()}.")
     return redirect("reports:report_detail", pk=report.pk)
 
@@ -279,6 +292,16 @@ def help_status(request, pk):
     else:
         help_request.status = target
         help_request.save(update_fields=["status", "updated_at"])
+        from django.urls import reverse
+        from core.models import notify_user
+
+        notify_user(
+            help_request.requester,
+            f"Help Request #{help_request.pk} updated",
+            f"Status changed to {help_request.get_status_display()}.",
+            link=reverse("reports:help_detail", kwargs={"pk": help_request.pk}),
+            level="success" if target == HelpRequestStatus.FULFILLED else "info",
+        )
         messages.success(request, f"Request marked {help_request.get_status_display()}.")
     return redirect("reports:help_detail", pk=help_request.pk)
 
@@ -480,3 +503,83 @@ def report_photo(request, kind, pk):
         return FileResponse(open(report.photo.path, "rb"))
     except (FileNotFoundError, ValueError):
         raise Http404("Report photo not found.")
+
+
+@login_required
+@permission_required("reports.view_emergencyreport", raise_exception=True)
+def report_export_csv(request):
+    """Admin-only CSV export of emergency reports (SOS first)."""
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="emergency_reports.csv"'
+    writer = csv.writer(response)
+    writer.writerow(
+        [
+            "ID",
+            "SOS",
+            "Title",
+            "Disaster Type",
+            "Severity",
+            "Status",
+            "District",
+            "Location",
+            "Reporter",
+            "Phone",
+            "Created At",
+        ]
+    )
+    for r in EmergencyReport.objects.select_related("reporter").order_by("-is_sos", "-created_at"):
+        writer.writerow(
+            [
+                r.pk,
+                "YES" if r.is_sos else "NO",
+                r.title,
+                r.get_disaster_type_display(),
+                r.get_severity_display(),
+                r.get_status_display(),
+                r.get_district_display() if r.district else "",
+                r.location,
+                r.reporter.username,
+                r.contact_phone,
+                r.created_at.strftime("%Y-%m-%d %H:%M"),
+            ]
+        )
+    return response
+
+
+@login_required
+@permission_required("reports.view_helprequest", raise_exception=True)
+def help_export_csv(request):
+    """Admin-only CSV export of help requests."""
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="help_requests.csv"'
+    writer = csv.writer(response)
+    writer.writerow(
+        [
+            "ID",
+            "Category",
+            "Severity",
+            "Status",
+            "District",
+            "Location",
+            "People Affected",
+            "Requester",
+            "Phone",
+            "Created At",
+        ]
+    )
+    for h in HelpRequest.objects.select_related("requester").order_by("-created_at"):
+        writer.writerow(
+            [
+                h.pk,
+                h.get_category_display(),
+                h.get_severity_display(),
+                h.get_status_display(),
+                h.get_district_display() if h.district else "",
+                h.location,
+                h.people_affected,
+                h.requester.username,
+                h.contact_phone,
+                h.created_at.strftime("%Y-%m-%d %H:%M"),
+            ]
+        )
+    return response
