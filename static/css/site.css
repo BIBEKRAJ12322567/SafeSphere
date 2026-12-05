@@ -71,6 +71,11 @@
   --bs-border-color: var(--color-outline-subtle);
   --bs-border-radius: var(--radius);
   --bs-body-font-family: var(--font-body);
+  --bs-primary-rgb: 18, 48, 74;
+  --bs-link-color: var(--color-accent);
+  --bs-link-hover-color: #0b5d68;
+    --bs-link-color-rgb: 15, 123, 138;
+  --bs-link-hover-color-rgb: 11, 93, 104;
 }
 
 @font-face {
@@ -115,6 +120,54 @@ h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
 }
 
+.site-navbar {
+  background-color: var(--color-surface-card);
+  background-image: none;
+  border-bottom: 1px solid var(--color-outline-subtle);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.site-navbar .navbar-brand {
+  color: var(--color-primary);
+}
+
+.site-navbar .nav-link {
+  color: var(--color-on-surface-muted);
+  transition: color 120ms ease-out;
+}
+
+.site-navbar .nav-link:hover,
+.site-navbar .nav-link:focus {
+  color: var(--color-primary);
+}
+
+.btn-primary {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--color-primary);
+  --bs-btn-border-color: var(--color-primary);
+}
+
+.btn-primary:hover {
+  background-color: #0e263b;
+  border-color: #0e263b;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--color-primary);
+  --bs-btn-border-color: var(--color-primary);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--color-primary);
+  --bs-btn-hover-border-color: var(--color-primary);
+  --bs-btn-active-bg: var(--color-primary);
+  --bs-btn-active-border-color: var(--color-primary);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
 main, .container.py-4 { flex: 1 0 auto; }
 
 .sos-button {
@@ -132,6 +185,43 @@ main, .container.py-4 { flex: 1 0 auto; }
 .alert-banner { border-radius: 0; }
 
 footer { flex-shrink: 0; }
+
+.site-footer {
+  background-color: var(--color-primary);
+  color: #fff;
+}
+
+.site-footer-tagline {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.site-toast {
+  border: 1px solid;
+}
+
+.site-toast-success {
+  border-color: var(--color-severity-low-container);
+  background-color: var(--color-severity-low-container);
+  color: var(--color-on-severity-low-container);
+}
+
+.site-toast-error {
+  border-color: var(--color-severity-high-container);
+  background-color: var(--color-severity-high-container);
+  color: var(--color-on-severity-high-container);
+}
+
+.site-toast-warning {
+  border-color: var(--color-severity-medium-container);
+  background-color: var(--color-severity-medium-container);
+  color: var(--color-on-severity-medium-container);
+}
+
+.site-toast-info {
+  border-color: var(--color-accent-container);
+  background-color: var(--color-accent-container);
+  color: var(--color-on-accent-container);
+}
 
 .field-error {
   color: #dc3545;
@@ -174,4 +264,10 @@ form input[type="checkbox"], form input[type="radio"] {
   .btn-lg { padding: 0.375rem 0.75rem; font-size: 1rem; }
   .navbar-brand { font-size: 1rem; }
   .navbar-text { font-size: 0.875rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+  }
 }

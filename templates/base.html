@@ -10,9 +10,9 @@
   {% block extra_css %}{% endblock %}
 </head>
 <body>
-  <nav class="navbar navbar-expand-lg navbar-dark bg-dark" aria-label="Main navigation">
+  <nav class="navbar navbar-expand-lg navbar-light site-navbar" aria-label="Main navigation">
     <div class="container">
-      <a class="navbar-brand fw-bold" href="{% url 'core:home' %}">{{ site_name }}</a>
+      <a class="navbar-brand fw-bold" href="{% url 'core:home' %}"><i class="bi bi-shield-check me-2" aria-hidden="true"></i>{{ site_name }}</a>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
               aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
         <span class="navbar-toggler-icon"></span>
@@ -46,7 +46,7 @@
           <li class="nav-item"><a class="nav-link" href="{% url 'accounts:profile' %}">Profile</a></li>
           <li class="nav-item">
             <form action="{% url 'accounts:logout' %}" method="post" class="d-inline">{% csrf_token %}
-              <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>
+              <button type="submit" class="btn btn-outline-primary btn-sm">Logout</button>
             </form>
           </li>
           {% else %}
@@ -64,25 +64,31 @@
 
   <div class="container py-4">
     {% if messages %}
+      <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1100">
       {% for message in messages %}
-      <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
-        {{ message }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      <div class="toast show site-toast site-toast-{% if message.tags == 'success' %}success{% elif message.tags == 'error' %}error{% elif message.tags == 'warning' %}warning{% else %}info{% endif %}" role="alert" aria-live="assertive" aria-atomic="true" {% if message.tags == 'error' or message.tags == 'warning' %}data-bs-autohide="false"{% else %}data-bs-delay="6000"{% endif %}>
+        <div class="toast-body d-flex align-items-center">
+          <i class="bi bi-{% if message.tags == 'success' %}check-circle{% elif message.tags == 'error' %}exclamation-octagon{% elif message.tags == 'warning' %}exclamation-triangle{% else %}info-circle{% endif %} me-2" aria-hidden="true"></i>
+          {{ message }}
+          <button type="button" class="btn-close ms-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
       </div>
       {% endfor %}
+      </div>
     {% endif %}
 
     {% block content %}{% endblock %}
   </div>
 
-  <footer class="bg-light border-top py-3 mt-auto">
+  <footer class="site-footer py-3 mt-auto">
     <div class="container text-center small">
-      <p class="mb-1">{{ site_name }} — {{ site_tagline }}</p>
-      <p class="mb-0 text-danger fw-semibold">{{ safety_notice }}</p>
+      <p class="mb-1 site-footer-tagline">{{ site_name }} — {{ site_tagline }}</p>
+      <p class="mb-0 fw-semibold"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ safety_notice }}</p>
     </div>
   </footer>
 
   <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+  <script>document.querySelectorAll(".toast").forEach((el) => bootstrap.Toast.getOrCreateInstance(el).show());</script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>
