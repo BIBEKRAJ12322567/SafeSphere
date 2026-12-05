@@ -12,6 +12,8 @@ from .models import Resource, VolunteerProfile, VolunteerTask
 class ResourceForm(forms.ModelForm):
     """Admin form. validators on capacity and contact_number come from the model."""
 
+    occupied_capacity = forms.IntegerField(min_value=0, required=False, initial=0)
+
     class Meta:
         model = Resource
         fields = (
@@ -23,9 +25,13 @@ class ResourceForm(forms.ModelForm):
             "availability_status",
             "availability_notes",
             "capacity",
+            "occupied_capacity",
             "latitude",
             "longitude",
         )
+
+    def clean_occupied_capacity(self):
+        return self.cleaned_data.get("occupied_capacity") or 0
 
 
 class VolunteerProfileForm(forms.ModelForm):

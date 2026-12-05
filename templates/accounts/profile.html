@@ -4,7 +4,10 @@
 
 {% block content %}
 <div class="row justify-content-center"><div class="col-lg-7">
-  <h1 class="h3 mb-3">My profile</h1>
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">My profile</h1>
+    <a class="btn btn-outline-primary btn-sm" href="{% url 'accounts:emergency_card' %}">Print Emergency Card</a>
+  </div>
   <div class="card mb-3"><div class="card-body">
     <p class="mb-1"><strong>Username:</strong> {{ user.username }}</p>
     <p class="mb-1"><strong>Role:</strong> {{ profile.get_role_display }}</p>

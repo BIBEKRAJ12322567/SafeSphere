@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Emergency Card | {{ site_name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  @media print {
+    nav, footer, .no-print, .alert { display: none !important; }
+    .card { border: 2px solid #000 !important; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 no-print">
+  <h1 class="h3 mb-0">Printable Family Emergency Card</h1>
+  <div class="d-flex gap-2">
+    <button type="button" onclick="window.print()" class="btn btn-primary">Print / Save PDF</button>
+    <a class="btn btn-outline-secondary" href="{% url 'accounts:profile' %}">Back to Profile</a>
+  </div>
+</div>
+
+<div class="card border-dark">
+  <div class="card-header bg-danger text-white d-flex justify-content-between align-items-center">
+    <strong>{{ site_name }} — Emergency ID Card</strong>
+    <span>National Emergency: 112</span>
+  </div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-6">
+        <h2 class="h6 text-uppercase text-muted">Citizen Details</h2>
+        <p class="mb-1"><strong>Name / Username:</strong> {{ user.get_full_name|default:user.username }}</p>
+        <p class="mb-1"><strong>District:</strong> {{ profile.get_district_display|default:"Not set" }}</p>
+        <p class="mb-1"><strong>Phone:</strong> {{ profile.phone|default:"Not set" }}</p>
+        <p class="mb-0"><strong>Address:</strong> {{ profile.address|default:"Not set" }}</p>
+      </div>
+      <div class="col-md-6">
+        <h2 class="h6 text-uppercase text-muted">Nearest Available Shelters</h2>
+        {% if nearest_shelters %}
+        <ul class="list-unstyled mb-0">
+          {% for s in nearest_shelters %}
+          <li class="mb-1"><strong>{{ s.name }}</strong> ({{ s.get_district_display }}) — {{ s.address }} · Tel: {{ s.contact_number }}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-muted mb-0">No shelters listed for your district yet.</p>
+        {% endif %}
+      </div>
+    </div>
+    <hr>
+    <h2 class="h6 text-uppercase text-muted">Official Emergency Helplines</h2>
+    <div class="row g-2">
+      {% for c in contacts %}
+      <div class="col-sm-6 col-md-4 small">
+        <strong>{{ c.name }}</strong>: {{ c.phone_number }}
+      </div>
+      {% empty %}
+      <div class="col-12 small text-muted">Dial 112 for Police, Fire, or Ambulance.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

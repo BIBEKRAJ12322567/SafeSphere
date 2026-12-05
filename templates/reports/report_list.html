@@ -7,6 +7,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
   <h1 class="h3 mb-0">{% if is_admin %}All emergency reports{% else %}My reports{% endif %}</h1>
   <div class="d-flex gap-2">
+    {% if is_admin %}<a class="btn btn-outline-success" href="{% url 'reports:report_export_csv' %}">Export CSV</a>{% endif %}
     <a class="btn btn-outline-primary" href="{% url 'reports:report_create' %}">New report</a>
     <a class="btn btn-danger sos-button" href="{% url 'reports:sos_create' %}">SOS</a>
   </div>

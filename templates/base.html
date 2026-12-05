@@ -19,34 +19,68 @@
       <div class="collapse navbar-collapse" id="mainNav">
         <ul class="navbar-nav me-auto mb-2 mb-lg-0">
           <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
-          <li class="nav-item"><a class="nav-link" href="/alerts/">Alerts</a></li>
-          <li class="nav-item"><a class="nav-link" href="/guides/">Safety Guides</a></li>
-          <li class="nav-item"><a class="nav-link" href="/resources/">Resources</a></li>
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" id="exploreDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+              Explore
+            </a>
+            <ul class="dropdown-menu" aria-labelledby="exploreDropdown">
+              <li><a class="dropdown-item" href="/alerts/">Alerts</a></li>
+              <li><a class="dropdown-item" href="/guides/">Safety Guides</a></li>
+              <li><a class="dropdown-item" href="/resources/">Resources</a></li>
+              <li><a class="dropdown-item" href="{% url 'core:live_map' %}">Live Map</a></li>
+              <li><a class="dropdown-item" href="{% url 'disasters:person_finder' %}">Person Finder</a></li>
+            </ul>
+          </li>
           {% if user.is_authenticated %}
           <li class="nav-item"><a class="nav-link" href="{% url 'core:dashboard' %}">Dashboard</a></li>
+          {% endif %}
+          {% if user.is_authenticated and show_volunteer_nav %}
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" id="volunteerDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+              Volunteer
+            </a>
+            <ul class="dropdown-menu" aria-labelledby="volunteerDropdown">
+              {% if has_volunteer_profile %}
+              <li><a class="dropdown-item" href="{% url 'resources:task_list_my' %}">My tasks</a></li>
+              <li><a class="dropdown-item" href="{% url 'resources:volunteer_task_list' %}">Open help requests</a></li>
+              <li><a class="dropdown-item" href="{% url 'resources:volunteer_register' %}">Volunteer profile</a></li>
+              {% else %}
+              <li><a class="dropdown-item" href="{% url 'resources:volunteer_register' %}">Become a volunteer</a></li>
+              {% endif %}
+            </ul>
+          </li>
           {% endif %}
           {% if user.is_staff %}
           <li class="nav-item"><a class="nav-link" href="/admin/">Admin</a></li>
           {% endif %}
         </ul>
-        <ul class="navbar-nav ms-auto mb-2 mb-lg-0 align-items-lg-center">
+        <ul class="navbar-nav ms-auto mb-2 mb-lg-0 align-items-lg-center gap-lg-2">
           {% if user.is_authenticated %}
-          <li class="nav-item me-lg-2">
-            <a class="btn btn-danger fw-bold sos-button" href="/reports/sos/" role="button">SOS</a>
-          </li>
-          <li class="nav-item"><span class="navbar-text me-lg-2">{{ user.username }}</span></li>
-          {% if show_volunteer_nav %}
-            {% if has_volunteer_profile %}
-            <li class="nav-item"><a class="nav-link" href="{% url 'resources:task_list_my' %}">My tasks</a></li>
-            {% else %}
-            <li class="nav-item"><a class="nav-link" href="{% url 'resources:volunteer_register' %}">Become a volunteer</a></li>
-            {% endif %}
-          {% endif %}
-          <li class="nav-item"><a class="nav-link" href="{% url 'accounts:profile' %}">Profile</a></li>
           <li class="nav-item">
-            <form action="{% url 'accounts:logout' %}" method="post" class="d-inline">{% csrf_token %}
-              <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>
-            </form>
+            <a class="btn btn-danger btn-sm fw-bold sos-button" href="/reports/sos/" role="button">SOS</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link position-relative" href="{% url 'core:notification_list' %}" aria-label="Notifications">
+              Notifications
+              <span id="nav-notif-badge" class="badge rounded-pill bg-warning text-dark {% if not unread_notifications_count %}d-none{% endif %}">
+                {{ unread_notifications_count }}
+              </span>
+            </a>
+          </li>
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle fw-semibold" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+              {{ user.username }}
+            </a>
+            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
+              <li><a class="dropdown-item" href="{% url 'accounts:profile' %}">Profile</a></li>
+              <li><a class="dropdown-item" href="{% url 'accounts:emergency_card' %}">Emergency Card</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <form action="{% url 'accounts:logout' %}" method="post" class="px-3 py-1">{% csrf_token %}
+                  <button type="submit" class="btn btn-outline-danger btn-sm w-100">Logout</button>
+                </form>
+              </li>
+            </ul>
           </li>
           {% else %}
           <li class="nav-item"><a class="nav-link" href="{% url 'accounts:login' %}">Login</a></li>
@@ -82,6 +116,24 @@
   </footer>
 
   <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+  {% if user.is_authenticated %}
+  <script>
+  (function () {
+    const badge = document.getElementById("nav-notif-badge");
+    if (!badge) return;
+    setInterval(function () {
+      fetch("{% url 'core:notification_unread_count' %}")
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (!data) return;
+          badge.textContent = data.unread_count;
+          badge.classList.toggle("d-none", data.unread_count === 0);
+        })
+        .catch(() => {});
+    }, 30000);
+  })();
+  </script>
+  {% endif %}
   {% block extra_js %}{% endblock %}
 </body>
 </html>
