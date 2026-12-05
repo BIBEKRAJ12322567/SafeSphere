@@ -5,9 +5,6 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from config.choices import AlertStatus
-from disasters.models import Alert
-
 from .dashboard import dashboard_context, site_counts
 
 LAST_VISIT_COOKIE = "last_visit"
@@ -33,11 +30,7 @@ def home(request):
     response = render(
         request,
         "home.html",
-        {
-            "counts": site_counts(),
-            "last_visit": _read_last_visit(request),
-            "recent_alerts": Alert.objects.filter(status=AlertStatus.ACTIVE)[:5],
-        },
+        {"counts": site_counts(), "last_visit": _read_last_visit(request)},
     )
     response.set_cookie(
         LAST_VISIT_COOKIE,

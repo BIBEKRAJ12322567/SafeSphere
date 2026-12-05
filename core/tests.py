@@ -13,7 +13,7 @@ from config.choices import (
     HelpRequestStatus,
     Severity,
 )
-from disasters.models import Alert, Disaster
+from disasters.models import Alert
 from core.templatetags.status_badges import badge_class, badge_label, status_badge
 
 
@@ -23,42 +23,6 @@ class HomePageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "SafeSphere")
         self.assertContains(response, "call 112")
-
-    def test_home_shows_active_alert(self):
-        disaster = Disaster.objects.create(
-            name="Flood", disaster_type=DisasterType.FLOOD, district="ludhiana"
-        )
-        alert = Alert.objects.create(
-            disaster=disaster,
-            title="Active home alert",
-            message="m",
-            instructions="i",
-            severity=Severity.HIGH,
-            status=AlertStatus.ACTIVE,
-        )
-
-        response = self.client.get(reverse("core:home"))
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, alert.title)
-        self.assertEqual(len(response.context["recent_alerts"]), 1)
-
-    def test_home_hides_non_active_alert(self):
-        disaster = Disaster.objects.create(
-            name="Flood", disaster_type=DisasterType.FLOOD, district="ludhiana"
-        )
-        alert = Alert.objects.create(
-            disaster=disaster,
-            title="Resolved home alert",
-            message="m",
-            instructions="i",
-            severity=Severity.HIGH,
-            status=AlertStatus.RESOLVED,
-        )
-
-        response = self.client.get(reverse("core:home"))
-
-        self.assertNotContains(response, alert.title)
 
     def test_custom_404_page(self):
         response = self.client.get("/this-page-does-not-exist/")
