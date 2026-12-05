@@ -33,6 +33,8 @@ class EmergencyReport(models.Model):
     contact_phone = models.CharField(
         max_length=15, validators=[validate_phone_number], blank=True
     )
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     disaster = models.ForeignKey(
         "disasters.Disaster",
         on_delete=models.SET_NULL,
@@ -84,6 +86,8 @@ class HelpRequest(models.Model):
     contact_phone = models.CharField(
         max_length=15, validators=[validate_phone_number], blank=True
     )
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     status = models.CharField(
         max_length=20,
         choices=HelpRequestStatus.choices,
@@ -112,6 +116,8 @@ class HazardReport(models.Model):
     severity = models.CharField(max_length=10, choices=Severity.choices)
     district = models.CharField(max_length=60, choices=PUNJAB_DISTRICTS)
     location = models.CharField(max_length=255)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     photo = models.ImageField(
         upload_to="reports/hazard/", validators=[validate_report_image], blank=True
     )
@@ -142,6 +148,8 @@ class DamageReport(models.Model):
     severity = models.CharField(max_length=10, choices=Severity.choices)
     district = models.CharField(max_length=60, choices=PUNJAB_DISTRICTS)
     location = models.CharField(max_length=255)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     disaster = models.ForeignKey(
         "disasters.Disaster",
         on_delete=models.SET_NULL,

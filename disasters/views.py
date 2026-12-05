@@ -16,12 +16,20 @@ from config.choices import (
     PUNJAB_DISTRICTS,
 )
 
-from .forms import AlertForm, CheckInForm, DisasterForm, EmergencyContactForm, RecoveryUpdateForm
+from .forms import (
+    AlertForm,
+    CheckInForm,
+    DisasterForm,
+    EmergencyContactForm,
+    MissingPersonForm,
+    RecoveryUpdateForm,
+)
 from .models import (
     Alert,
     ChecklistItem,
     Disaster,
     EmergencyContact,
+    MissingPerson,
     RecoveryUpdate,
     SafetyCheckIn,
     SafetyGuide,
@@ -241,6 +249,30 @@ def alert_create(request):
         form = AlertForm(request.POST)
         if form.is_valid():
             alert = form.save()
+            if alert.severity in ("critical", "high"):
+                from django.contrib.auth import get_user_model
+                from django.urls import reverse
+                from core.models import Notification
+
+                User = get_user_model()
+                recipients = User.objects.filter(is_active=True)
+                if alert.district:
+                    district_users = recipients.filter(profile__district=alert.district)
+                    if district_users.exists():
+                        recipients = district_users
+                detail_url = reverse("disasters:alert_detail", kwargs={"pk": alert.pk})
+                Notification.objects.bulk_create(
+                    [
+                        Notification(
+                            recipient=u,
+                            title=f"{alert.get_severity_display()} Alert: {alert.title}"[:150],
+                            message=alert.message[:300],
+                            link=detail_url,
+                            level="danger" if alert.severity == "critical" else "warning",
+                        )
+                        for u in recipients
+                    ]
+                )
             messages.success(request, f'Alert "{alert.title}" created.')
             return redirect("disasters:alert_detail", pk=alert.pk)
     else:
@@ -483,3 +515,75 @@ def recovery_delete(request, pk):
         messages.success(request, f'Recovery update "{title}" deleted.')
         return redirect("disasters:recovery_list")
     return render(request, "disasters/recovery_confirm_delete.html", {"update": update})
+
+
+def person_finder(request):
+    """Search privacy-safe 'I'm Safe' check-ins and active missing person notices."""
+    query = request.GET.get("q", "").strip()
+    raw_district = request.GET.get("district", "")
+    district = raw_district if raw_district in {k for k, _ in PUNJAB_DISTRICTS} else ""
+
+    checkins = []
+    if query or district:
+        qs = SafetyCheckIn.objects.select_related("user", "user__profile", "disaster")
+        if query:
+            qs = qs.filter(
+                Q(user__username__icontains=query)
+                | Q(user__first_name__icontains=query)
+                | Q(user__last_name__icontains=query)
+            )
+        if district:
+            qs = qs.filter(user__profile__district=district)
+        checkins = qs[:20]
+
+    missing_qs = MissingPerson.objects.select_related("reporter", "disaster")
+    if query:
+        missing_qs = missing_qs.filter(
+            Q(full_name__icontains=query) | Q(last_seen_location__icontains=query)
+        )
+    if district:
+        missing_qs = missing_qs.filter(district=district)
+
+    page_obj = _page(request, missing_qs, 10)
+    return render(
+        request,
+        "disasters/person_finder.html",
+        {
+            "query": query,
+            "district_filter": district,
+            "district_choices": PUNJAB_DISTRICTS,
+            "checkins": checkins,
+            "page_obj": page_obj,
+            "missing_persons": page_obj.object_list,
+        },
+    )
+
+
+@login_required
+def missing_person_create(request):
+    """Post a missing person notice during a disaster."""
+    if request.method == "POST":
+        form = MissingPersonForm(request.POST)
+        if form.is_valid():
+            notice = form.save(commit=False)
+            notice.reporter = request.user
+            notice.save()
+            messages.success(request, f'Missing person notice posted for "{notice.full_name}".')
+            return redirect("disasters:person_finder")
+    else:
+        form = MissingPersonForm()
+    return render(request, "disasters/missing_person_form.html", {"form": form})
+
+
+@login_required
+@require_POST
+def missing_person_found(request, pk):
+    """Allow the reporter or an admin to mark a missing person as found."""
+    notice = get_object_or_404(MissingPerson, pk=pk)
+    if notice.reporter_id != request.user.pk and not request.user.has_perm("disasters.change_disaster"):
+        messages.error(request, "You do not have permission to update this notice.")
+        return redirect("disasters:person_finder")
+    notice.is_found = True
+    notice.save(update_fields=["is_found", "updated_at"])
+    messages.success(request, f'Marked "{notice.full_name}" as Found.')
+    return redirect("disasters:person_finder")

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load status_badges %}
+
+{% block title %}Safe-Person &amp; Missing Person Finder | {{ site_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 mb-1">Safe-Person &amp; Missing Person Finder</h1>
+    <p class="text-muted small mb-0">Search "I'm Safe" check-ins or post/resolve missing person notices.</p>
+  </div>
+  {% if user.is_authenticated %}
+  <a class="btn btn-primary" href="{% url 'disasters:missing_person_create' %}">Post Missing Person Notice</a>
+  {% endif %}
+</div>
+
+<form class="row g-2 mb-4" method="get">
+  <div class="col-md-6">
+    <label class="form-label" for="q">Name or location</label>
+    <input class="form-control" type="search" id="q" name="q" value="{{ query }}" placeholder="Search by name, username, or location">
+  </div>
+  <div class="col-md-4">
+    <label class="form-label" for="district">District</label>
+    <select class="form-select" id="district" name="district">
+      <option value="">All districts</option>
+      {% for value, label in district_choices %}<option value="{{ value }}" {% if district_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-2 d-flex align-items-end">
+    <button type="submit" class="btn btn-outline-primary w-100">Search</button>
+  </div>
+</form>
+
+{% if query or district_filter %}
+<h2 class="h5 mb-3">Safety Check-In Matches</h2>
+{% if checkins %}
+<div class="list-group mb-4">
+  {% for ci in checkins %}
+  <div class="list-group-item d-flex justify-content-between align-items-center">
+    <div>
+      <strong>{{ ci.user.get_full_name|default:ci.user.username }}</strong>
+      <span class="text-muted small">({{ ci.user.username }}) · {{ ci.disaster.name }}</span>
+      <div class="small text-muted">Checked in: {{ ci.checked_in_at|date:"d-m-Y h:i A" }}</div>
+    </div>
+    <div>{{ ci.status|status_badge }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<p class="text-muted mb-4">No matching safety check-ins found.</p>
+{% endif %}
+{% endif %}
+
+<h2 class="h5 mb-3">Missing Person Notices</h2>
+{% if missing_persons %}
+<div class="row g-3">
+  {% for mp in missing_persons %}
+  <div class="col-md-6">
+    <div class="card h-100 {% if mp.is_found %}border-success{% else %}border-warning{% endif %}">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+          <h3 class="h5 mb-1">{{ mp.full_name }}{% if mp.age %} (Age {{ mp.age }}){% endif %}</h3>
+          {% if mp.is_found %}
+          <span class="badge bg-success">Found</span>
+          {% else %}
+          <span class="badge bg-warning text-dark">Missing</span>
+          {% endif %}
+        </div>
+        <p class="small text-muted mb-2">{{ mp.get_district_display }} · Last seen: {{ mp.last_seen_location }}</p>
+        {% if mp.description %}<p class="mb-2 small">{{ mp.description }}</p>{% endif %}
+        {% if mp.contact_phone %}<p class="mb-2 small"><strong>Contact:</strong> {{ mp.contact_phone }}</p>{% endif %}
+        {% if not mp.is_found and user.is_authenticated %}
+          {% if mp.reporter_id == user.pk or perms.disasters.change_disaster %}
+          <form method="post" action="{% url 'disasters:missing_person_found' pk=mp.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-outline-success">Mark as Found</button>
+          </form>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<p class="text-muted">No missing person notices match your search.</p>
+{% endif %}
+{% endblock %}

@@ -32,4 +32,7 @@ urlpatterns = [
     path("recovery/new/", views.recovery_create, name="recovery_create"),
     path("recovery/<int:pk>/edit/", views.recovery_update, name="recovery_update"),
     path("recovery/<int:pk>/delete/", views.recovery_delete, name="recovery_delete"),
+    path("person-finder/", views.person_finder, name="person_finder"),
+    path("person-finder/report/", views.missing_person_create, name="missing_person_create"),
+    path("person-finder/<int:pk>/found/", views.missing_person_found, name="missing_person_found"),
 ]

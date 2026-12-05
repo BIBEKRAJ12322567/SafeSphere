@@ -12,10 +12,12 @@ urlpatterns = [
     path("reports/all/", views.report_list, name="report_list_all"),
     path("reports/new/", views.report_create, name="report_create"),
     path("reports/sos/", views.sos_create, name="sos_create"),
+    path("reports/export/csv/", views.report_export_csv, name="report_export_csv"),
     path("reports/<int:pk>/", views.report_detail, name="report_detail"),
     path("reports/<int:pk>/status/", views.report_status, name="report_status"),
     # Help requests
     path("help/", views.help_list, name="help_list"),
+    path("help/export/csv/", views.help_export_csv, name="help_export_csv"),
     path("help/new/", views.help_create, name="help_create"),
     path("help/<int:pk>/", views.help_detail, name="help_detail"),
     path("help/<int:pk>/status/", views.help_status, name="help_status"),

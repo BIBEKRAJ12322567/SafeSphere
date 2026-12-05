@@ -2,7 +2,7 @@ from django import forms
 
 from config.choices import CheckInStatus
 
-from .models import Alert, Disaster, EmergencyContact, RecoveryUpdate, SafetyCheckIn
+from .models import Alert, Disaster, EmergencyContact, MissingPerson, RecoveryUpdate, SafetyCheckIn
 
 
 class DisasterForm(forms.ModelForm):
@@ -59,3 +59,17 @@ class RecoveryUpdateForm(forms.ModelForm):
     class Meta:
         model = RecoveryUpdate
         fields = ("disaster", "title", "message")
+
+
+class MissingPersonForm(forms.ModelForm):
+    class Meta:
+        model = MissingPerson
+        fields = (
+            "full_name",
+            "age",
+            "district",
+            "last_seen_location",
+            "description",
+            "contact_phone",
+            "disaster",
+        )

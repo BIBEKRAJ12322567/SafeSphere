@@ -18,6 +18,8 @@ class EmergencyReportForm(forms.ModelForm):
             "description",
             "severity",
             "contact_phone",
+            "latitude",
+            "longitude",
             "photo",
             "disaster",
         )
@@ -34,6 +36,8 @@ class SOSForm(forms.Form):
         label="Note (optional)", widget=forms.Textarea(attrs={"rows": 3}), required=False
     )
     contact_phone = forms.CharField(max_length=15, required=False)
+    latitude = forms.DecimalField(max_digits=9, decimal_places=6, required=False)
+    longitude = forms.DecimalField(max_digits=9, decimal_places=6, required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -77,6 +81,8 @@ class HazardReportForm(forms.ModelForm):
             "severity",
             "district",
             "location",
+            "latitude",
+            "longitude",
             "photo",
         )
         widgets = {"photo": forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png"})}

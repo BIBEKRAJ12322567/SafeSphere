@@ -52,6 +52,10 @@ def resource_list(request):
         queryset = queryset.filter(district=district)
 
     page_obj = _page(request, queryset.order_by("name", "-pk"))
+    can_adjust_occupancy = request.user.is_authenticated and (
+        request.user.has_perm("resources.change_resource")
+        or request.user.groups.filter(name="Volunteer").exists()
+    )
     return render(
         request,
         "resources/resource_list.html",
@@ -64,6 +68,7 @@ def resource_list(request):
             "preferred_district": preferred_district,
             "type_choices": ResourceType.choices,
             "district_choices": PUNJAB_DISTRICTS,
+            "can_adjust_occupancy": can_adjust_occupancy,
         },
     )
 
@@ -71,7 +76,15 @@ def resource_list(request):
 def resource_detail(request, pk):
     """Public resource detail card with contact and availability information."""
     resource = get_object_or_404(Resource, pk=pk)
-    return render(request, "resources/resource_detail.html", {"resource": resource})
+    can_adjust_occupancy = request.user.is_authenticated and (
+        request.user.has_perm("resources.change_resource")
+        or request.user.groups.filter(name="Volunteer").exists()
+    )
+    return render(
+        request,
+        "resources/resource_detail.html",
+        {"resource": resource, "can_adjust_occupancy": can_adjust_occupancy},
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -118,6 +131,36 @@ def resource_delete(request, pk):
         messages.success(request, f'Resource "{name}" deleted.')
         return redirect("resources:resource_list")
     return render(request, "resources/resource_confirm_delete.html", {"resource": resource})
+
+
+@login_required
+@require_POST
+def resource_adjust_occupancy(request, pk):
+    """Allow Admin or Volunteer to increment/decrement shelter occupancy (+1 / -1)."""
+    is_allowed = (
+        request.user.has_perm("resources.change_resource")
+        or request.user.groups.filter(name="Volunteer").exists()
+    )
+    if not is_allowed:
+        raise Http404("Not authorized.")
+    resource = get_object_or_404(Resource, pk=pk)
+    action = request.POST.get("action")
+    if action == "inc":
+        if resource.capacity is None or resource.occupied_capacity < resource.capacity:
+            resource.occupied_capacity += 1
+    elif action == "dec":
+        if resource.occupied_capacity > 0:
+            resource.occupied_capacity -= 1
+    resource.sync_availability_from_capacity()
+    resource.save(update_fields=["occupied_capacity", "availability_status", "updated_at"])
+    messages.success(
+        request,
+        f'Updated occupancy for "{resource.name}" ({resource.occupied_capacity}/{resource.capacity or "∞"}).',
+    )
+    next_url = request.POST.get("next") or ""
+    if next_url.startswith("/"):
+        return redirect(next_url)
+    return redirect("resources:resource_detail", pk=resource.pk)
 
 
 # ---------------------------------------------------------------------------
@@ -184,6 +227,16 @@ def task_assign(request):
                 )
                 if was_created:
                     created += 1
+                    from django.urls import reverse
+                    from core.models import notify_user
+
+                    notify_user(
+                        volunteer.user,
+                        f"New Volunteer Task Assigned (#{help_request.pk})",
+                        f"{help_request.get_category_display()} at {help_request.location}.",
+                        link=reverse("resources:task_list_my"),
+                        level="warning",
+                    )
                 else:
                     duplicates += 1
             if created:

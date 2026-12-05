@@ -52,3 +52,27 @@ def profile(request):
         "accounts/profile.html",
         {"form": form, "profile": user_profile},
     )
+
+
+@login_required
+def emergency_card(request):
+    """Printable Family Emergency Card with profile, nearest shelter, and contacts."""
+    from disasters.models import EmergencyContact
+    from resources.models import Resource
+
+    user_profile = request.user.profile
+    shelters = Resource.objects.filter(availability_status__in=["available", "limited"])
+    if user_profile.district:
+        district_shelters = shelters.filter(district=user_profile.district)
+        if district_shelters.exists():
+            shelters = district_shelters
+    contacts = EmergencyContact.objects.all()[:6]
+    return render(
+        request,
+        "accounts/emergency_card.html",
+        {
+            "profile": user_profile,
+            "nearest_shelters": shelters[:3],
+            "contacts": contacts,
+        },
+    )
