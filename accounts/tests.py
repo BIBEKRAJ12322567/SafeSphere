@@ -17,6 +17,14 @@ from .models import Profile
 User = get_user_model()
 
 
+class LoginTests(TestCase):
+    def test_login_page_uses_site_name_from_context_processor(self):
+        response = self.client.get(reverse("accounts:login"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["site_name"], "SafeSphere")
+        self.assertNotContains(response, "testserver")
+
+
 class SignupTests(TestCase):
     def test_signup_page_is_public(self):
         response = self.client.get(reverse("accounts:signup"))
